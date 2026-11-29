@@ -1475,3 +1475,43 @@ test('Jie Yin cancellation at any step does not submit', () => {
     assert.equal(player.mainInstanceMap.selectCardModal.alpha, 0)
     assert.equal(requests, 0)
 })
+
+// 仁德 #7 改動時把「畫指向線」的區塊換錯位置：submitFanJian 用到未定義的 uniqueTargets、
+// submitRenDe 用到未定義的 target → API 成功後丟 ReferenceError、finish() 沒被呼叫，畫面卡住。
+const fakeTarget = (id) => ({ id, instance: { x: 1, y: 2 } })
+
+test('submitFanJian completes after a successful request without throwing', async () => {
+    const calls = []
+    const player = makePlayer({ useSkillEffect: async (...args) => calls.push(args) })
+    let finished = false
+    await player.submitFanJian('SDA079', fakeTarget('b'), () => (finished = true))
+    assert.equal(JSON.stringify(calls), JSON.stringify([['反間', 'ACCEPT', ['SDA079'], 'b']]))
+    assert.equal(finished, true)
+})
+
+test('submitRenDe completes for one or several recipients without throwing', async () => {
+    const calls = []
+    const player = makePlayer({ useSkillEffect: async (...args) => calls.push(args) })
+    let finished = 0
+    const b = fakeTarget('b')
+    const c = fakeTarget('c')
+    await player.submitRenDe(
+        [
+            { cardId: 'X1', target: b },
+            { cardId: 'X2', target: b },
+        ],
+        () => finished++,
+    )
+    await player.submitRenDe(
+        [
+            { cardId: 'X1', target: b },
+            { cardId: 'X2', target: c },
+        ],
+        () => finished++,
+    )
+    assert.deepEqual(calls, [
+        ['仁德', 'ACCEPT', ['X1', 'X2'], 'b'],
+        ['仁德', 'ACCEPT', ['X1', 'X2'], undefined, ['b', 'c']],
+    ])
+    assert.equal(finished, 2)
+})
