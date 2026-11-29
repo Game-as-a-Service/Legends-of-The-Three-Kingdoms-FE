@@ -5,6 +5,7 @@ import type { DelayScroll, ThreeKingdomsCardIds, ThreeKingdomsGeneralIds, Weapon
 import { BattleScene } from './index'
 import Game from './Game'
 import weaponFeaturesJson from '~/assets/weaponFeatures.json'
+import type { HealthStatus } from '~/src/utils/seatHealth'
 const weaponFeatures: { [key: string]: WeaponFeature } = weaponFeaturesJson
 export default class Player {
     id: string
@@ -13,12 +14,15 @@ export default class Player {
     general: any
     roleId: keyof typeof roleMap
     hp: number
+    healthStatus: HealthStatus = 'ALIVE'
     hand: {
         size: number
         cardIds: string[]
     }
     equipments: ThreeKingdomsCardIds[]
     delayScrolls: DelayScroll[]
+    roleText?: Phaser.GameObjects.Text
+    private grayscaleFx: Phaser.FX.ColorMatrix | null = null
     instance!: Phaser.GameObjects.Container
     scene!: BattleScene
     handleClickPlayer!: (player: Player) => void
@@ -110,6 +114,7 @@ export default class Player {
             color: '#fff',
         })
         roleText.setOrigin(0.5)
+        this.roleText = roleText
         const campBadge = scene.add.rectangle(
             this.contentLeftX + 14,
             -44,
@@ -269,11 +274,72 @@ export default class Player {
     hasHorseSkill = () => this.general?.name === '馬超' || this.generalId === 'SHU006'
     setOutOfDistance(isOutofDistance: boolean) {
         this.isOutofDistance = isOutofDistance
-        if (isOutofDistance) {
-            this.instance.setAlpha(0.5)
+        this.refreshAlpha()
+    }
+    isDead = () => this.healthStatus === 'DEATH'
+    // 陣亡座位一律淡化（不受距離提示切換影響）
+    refreshAlpha() {
+        if (!this.instance) return
+        if (this.isDead()) {
+            this.instance.setAlpha(0.6)
         } else {
-            this.instance.setAlpha(1)
+            this.instance.setAlpha(this.isOutofDistance ? 0.5 : 1)
         }
+    }
+    // 身分揭露（標準版陣亡亮身分）：只在拿到真實身分時更新，不會把已知身分蓋回「?」
+    setRoleId(roleId: string) {
+        if (!roleId || !(roleId in roleMap) || roleId === this.roleId) return
+        this.roleId = roleId as keyof typeof roleMap
+        this.roleText?.setText(roleMap[this.roleId])
+    }
+    // 存活狀態：DEATH → 灰階 + 「陣亡」；DYING → 「瀕死」標籤
+    setHealthStatus(status: HealthStatus) {
+        if (status === this.healthStatus) return
+        this.healthStatus = status
+        if (!this.instance || !this.scene) return
+        this.instanceMap.healthStatus?.destroy()
+        delete this.instanceMap.healthStatus
+        const rectangle: Phaser.GameObjects.Rectangle = this.instance.getAt(0)
+        if (status === 'DEATH') {
+            this.endTurn()
+            this.setPlayerSelected(false)
+            rectangle.setFillStyle(0xd1d5db)
+            if (!this.grayscaleFx && this.instance.postFX) {
+                this.grayscaleFx = this.instance.postFX.addColorMatrix()
+                this.grayscaleFx.grayscale()
+            }
+            const shade = this.scene.add.rectangle(0, 0, 200, 200, 0x000000, 0.35)
+            const label = this.scene.add.text(0, 20, '陣亡', {
+                fontSize: '40px',
+                fontStyle: 'bold',
+                color: '#ffffff',
+                backgroundColor: '#7f1d1d',
+                padding: { x: 10, y: 2 },
+            })
+            label.setOrigin(0.5)
+            label.setAngle(-12)
+            this.instanceMap.healthStatus = this.scene.add.container(0, 0, [shade, label])
+        } else {
+            rectangle.setFillStyle(0xffffff)
+            if (this.grayscaleFx) {
+                this.instance.postFX?.remove(this.grayscaleFx)
+                this.grayscaleFx = null
+            }
+            if (status === 'DYING') {
+                const label = this.scene.add.text(0, 20, '瀕死', {
+                    fontSize: '24px',
+                    fontStyle: 'bold',
+                    color: '#ffffff',
+                    backgroundColor: '#dc2626',
+                    padding: { x: 8, y: 2 },
+                })
+                label.setOrigin(0.5)
+                label.setAlpha(0.9)
+                this.instanceMap.healthStatus = this.scene.add.container(0, 0, [label])
+            }
+        }
+        if (this.instanceMap.healthStatus) this.instance.add(this.instanceMap.healthStatus)
+        this.refreshAlpha()
     }
     setPlayerSelected(isSelected: boolean, type?: 'from' | 'to') {
         const rectangle: Phaser.GameObjects.Rectangle = this.instance.getAt(0)
