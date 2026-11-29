@@ -325,14 +325,16 @@ POST /api/games/{gameId}/player:playCard
 POST /api/games/{gameId}/player:useDismantleEffect
 ```
 
-| 欄位            | 型別    | 說明                                                |
-| --------------- | ------- | --------------------------------------------------- |
-| currentPlayerId | String  | 出過河拆橋的玩家 ID                                 |
-| targetPlayerId  | String  | 目標玩家 ID                                         |
-| cardId          | String  | 過河拆橋的 cardId                                   |
-| targetCardIndex | Integer | 目標玩家的牌 index（手牌隨機 index / 裝備區 index） |
+| 欄位            | 型別    | 說明                                            |
+| --------------- | ------- | ----------------------------------------------- |
+| currentPlayerId | String  | 出過河拆橋的玩家 ID                             |
+| targetPlayerId  | String  | 目標玩家 ID                                     |
+| cardId          | String  | 要拆的裝備區／判定區的牌 id（選手牌時不帶）     |
+| targetCardIndex | Integer | 要拆的手牌 index（目標「當下」的手牌，0-based） |
 
-**流程**：出過河拆橋 → (Ward 詢問) → 選擇棄目標一張牌
+**流程（標準版）**：`playCard` 出過河拆橋（或奇襲）→ (Ward 詢問) → 生效才收到 `AskChooseDismantleCardEvent`
+（`data`: `playerId`、`targetPlayerId`、`cardId`、`handCardCount`、`equipmentCardIds`、`delayScrollCardIds`）→ 呼叫本 API 選牌。
+被無懈抵銷則不會收到詢問。詳見後端 API_DOC §12。
 
 ---
 
@@ -342,14 +344,14 @@ POST /api/games/{gameId}/player:useDismantleEffect
 POST /api/games/{gameId}/player:useSnatchEffect
 ```
 
-| 欄位            | 型別    | 說明                |
-| --------------- | ------- | ------------------- |
-| currentPlayerId | String  | 出順手牽羊的玩家 ID |
-| targetPlayerId  | String  | 目標玩家 ID         |
-| cardId          | String  | 順手牽羊的 cardId   |
-| targetCardIndex | Integer | 目標玩家的牌 index  |
+| 欄位            | 型別    | 說明                                   |
+| --------------- | ------- | -------------------------------------- |
+| currentPlayerId | String  | 出順手牽羊的玩家 ID                    |
+| targetPlayerId  | String  | 目標玩家 ID                            |
+| cardId          | String  | 要拿的裝備區的牌 id（選手牌時不帶）    |
+| targetCardIndex | Integer | 要拿的手牌 index（目標「當下」的手牌） |
 
-**流程**：出順手牽羊 → (Ward 詢問) → 選擇拿目標一張牌加入手牌
+**流程（標準版）**：同 §12，詢問事件為 `AskChooseSnatchCardEvent`（`delayScrollCardIds` 固定為空）。
 
 ---
 

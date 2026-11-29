@@ -36,6 +36,8 @@ const interactionReceivers: Readonly<Record<string, string>> = {
     AskDodgeEvent: 'playerId',
     BorrowedSwordEvent: 'borrowedPlayerId',
     BountifulHarvestEvent: 'nextChoosingPlayerId',
+    AskChooseSnatchCardEvent: 'playerId',
+    AskChooseDismantleCardEvent: 'playerId',
 }
 // const playCard = async (
 //     gameId: string,
@@ -283,21 +285,11 @@ export default class Game {
             })
             return
         }
-        if (this.me.selectedCard.name === '過河拆橋') {
+        if (this.me.selectedCard.name === '過河拆橋' || this.me.selectedCard.name === '順手牽羊') {
+            // 標準版：先出牌、問無懈；錦囊生效後後端才送 AskChooseDismantleCardEvent /
+            // AskChooseSnatchCardEvent，那時才開選牌面板（見 MainPlayer.processEvent）
             this.seats.forEach((player) => player.setOutOfDistance(false))
-            // 開啟選擇面板
-            const event = {
-                targetPlayer: player,
-            }
-            this.me.askReaction('useDismantleEffect', event)
-            return
-        }
-        if (this.me.selectedCard.name === '順手牽羊') {
-            // 開啟選擇面板
-            const event = {
-                targetPlayer: player,
-            }
-            this.me.askReaction('useSnatchEffect', event)
+            void this.playTargetAreaScroll(player.id)
             return
         }
         if (this.me.selectedCard?.name === '決鬥' || this.me.selectedCard?.name === '樂不思蜀') {
@@ -500,16 +492,14 @@ export default class Game {
         }
         return this.api.useSkillEffect(this.gameId, params)
     }
-    useDismantleEffect = async (
-        targetPlayerId: string,
-        cardId: ThreeKingdomsCardIds | undefined,
-        targetCardIndex?: number,
-    ) => {
-        //先出過河拆橋
+    // 出過河拆橋／順手牽羊（只出牌；要拆／拿哪張牌等後端生效詢問再選）
+    playTargetAreaScroll = async (targetPlayerId: string) => {
+        const card = this.me.selectedCard
+        if (!card) return
         const params = {
             playerId: this.me.id,
             targetPlayerId,
-            cardId: this.me.selectedCard!.id,
+            cardId: card.id,
             playType: 'active', //skip
         }
         await this.api.playCard(this.gameId, params)
@@ -519,48 +509,36 @@ export default class Game {
             endPoint: new Phaser.Math.Vector2(player.instance.x, player.instance.y),
             scene: this.scene,
         })
-        const card = this.me.selectedCard
         this.me.selectedCard = null // 避免影響牌重整先設為null
-        card!.playCard()
-        // 指定要拆哪張牌
-        const params2 = {
-            currentPlayerId: this.me.id,
-            targetPlayerId,
-            cardId,
-            targetCardIndex,
-        }
-        this.api.useDismantleEffect(this.gameId, params2)
+        card.playCard()
     }
-    useSnatchEffect = async (
+    // 過河拆橋生效後，指定要拆哪張牌（手牌給 index；裝備區／判定區給 cardId）
+    useDismantleEffect = (
         targetPlayerId: string,
         cardId: ThreeKingdomsCardIds | undefined,
         targetCardIndex?: number,
     ) => {
-        //先出順手牽羊
         const params = {
-            playerId: this.me.id,
-            targetPlayerId,
-            cardId: this.me.selectedCard!.id,
-            playType: 'active', //skip
-        }
-        await this.api.playCard(this.gameId, params)
-        const player = this.seats.find((player) => player.id === targetPlayerId)
-        if (player === undefined) return
-        atkLine({
-            endPoint: new Phaser.Math.Vector2(player.instance.x, player.instance.y),
-            scene: this.scene,
-        })
-        const card = this.me.selectedCard
-        this.me.selectedCard = null // 避免影響牌重整先設為null
-        card!.playCard()
-        // 指定要牽哪張牌
-        const params2 = {
             currentPlayerId: this.me.id,
             targetPlayerId,
             cardId,
             targetCardIndex,
         }
-        this.api.useSnatchEffect(this.gameId, params2)
+        return this.api.useDismantleEffect(this.gameId, params)
+    }
+    // 順手牽羊生效後，指定要拿哪張牌（手牌給 index；裝備區給 cardId）
+    useSnatchEffect = (
+        targetPlayerId: string,
+        cardId: ThreeKingdomsCardIds | undefined,
+        targetCardIndex?: number,
+    ) => {
+        const params = {
+            currentPlayerId: this.me.id,
+            targetPlayerId,
+            cardId,
+            targetCardIndex,
+        }
+        return this.api.useSnatchEffect(this.gameId, params)
     }
     chooseCardFromBountifulHarvest = (cardId: ThreeKingdomsCardIds) => {
         const params = {
@@ -648,6 +626,14 @@ export default class Game {
                 //     message: '請問要否要發動裝備卡八卦陣的效果',
                 // }
                 // 詢問是否使用裝備牌的效果
+                if (this.isEventAskingMe(event)) {
+                    this.me.processEvent(event)
+                }
+                break
+            case 'AskChooseSnatchCardEvent':
+            case 'AskChooseDismantleCardEvent':
+                // 順手牽羊／過河拆橋（含奇襲）無懈結算後生效，請使用者選目標「當下」的一張牌
+                // data: { playerId, targetPlayerId, cardId, handCardCount, equipmentCardIds, delayScrollCardIds }
                 if (this.isEventAskingMe(event)) {
                     this.me.processEvent(event)
                 }
