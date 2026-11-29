@@ -37,6 +37,7 @@ function loadModule(filename, imports = {}) {
             exports,
             console: { log() {}, warn() {}, error() {} },
             Error,
+            Phaser: { Math: { Vector2: class { constructor(x, y) { this.x = x; this.y = y } } } },
             require(specifier) {
                 if (Object.prototype.hasOwnProperty.call(imports, specifier)) {
                     return imports[specifier]
@@ -171,6 +172,337 @@ function deferred() {
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+const cardData = JSON.parse(fs.readFileSync(path.join(root, 'assets/cards.json'), 'utf8'))
+const cardIdMatching = (predicate) => Object.keys(cardData).find((id) => predicate(cardData[id]))
+const redPeachId = cardIdMatching((card) => card.name === '桃' && card.suit === 'heart')
+const redScrollId = cardIdMatching((card) => card.type === 'scroll' && card.suit === 'diamond')
+const redWeaponId = cardIdMatching((card) => card.name === '麒麟弓')
+const redCrossbowId = cardIdMatching((card) =>
+    card.name === '諸葛連弩' && card.suit === 'diamond',
+)
+const redHorseId = cardIdMatching((card) => card.name === '赤兔')
+const blackKillId = cardIdMatching((card) => card.name === '殺' && card.suit === 'spade')
+
+function makeWuShengPlayer(useSkillEffect = async () => {}) {
+    const game = makeGame()
+    game.gameData.round = {
+        roundPhase: 'Action',
+        currentRoundPlayer: 'me',
+        activePlayer: 'me',
+        showKill: false,
+    }
+    game.useSkillEffect = useSkillEffect
+    const player = makePlayer(game)
+    game.me = player
+    player.hp = 4
+    player.generalId = 'SHU002'
+    player.hasHorseSkill = () => false
+    player.scene.tweens = { add() {} }
+    player.hintInstance = {
+        ...modal(),
+        getAt: () => ({ setText: (text) => { player.hint = text } }),
+    }
+    player.showConversionEquipmentOptions = (eligible, onSelect) => {
+        player.equipmentOptions = player.equipments.filter(eligible)
+        player.selectEquipment = onSelect
+    }
+    player.clearConversionEquipmentOptions = () => { player.equipmentOptions = [] }
+    const target = {
+        id: 'target', hp: 4, equipments: [],
+        instance: { x: 100, y: 100 },
+        setPlayerSelected(value) { this.selected = value },
+        setOutOfDistance(value) { this.isOutofDistance = value },
+    }
+    player.seats = game.seats = [target]
+    player.handCards = [redPeachId, redScrollId, blackKillId].map((id) => ({
+        id, name: cardData[id].name, played: false,
+        instance: { ...modal(), x: 0, y: 0 },
+        playCard() { this.played = true },
+    }))
+    return { player, game, target }
+}
+
+test('Wu Sheng button exists only for Guan Yu and supports name fallback', () => {
+    const { player } = makeWuShengPlayer()
+    const labels = []
+    player.createSkillButton = (_scene, label) => { labels.push(label) }
+    player.createWuShengButton({})
+    player.generalId = 'SHU005'
+    player.createWuShengButton({})
+    player.general = { name: '關羽' }
+    player.createWuShengButton({})
+    assert.deepEqual(labels, ['武聖', '武聖'])
+})
+
+test('Wu Sheng highlights red hand/equipment cards and routes all red card types as kills', () => {
+    const { player, game, target } = makeWuShengPlayer()
+    player.equipments = [redWeaponId, 'ES2002', redHorseId]
+    player.handleWuShengButtonClick()
+    assert.equal(player.wuShengMode, true)
+    assert.deepEqual(player.equipmentOptions, [redWeaponId, redHorseId])
+    assert.deepEqual(player.handCards.map((card) => card.instance.alpha), [1, 1, 0.3])
+    for (const card of player.handCards.slice(0, 2)) {
+        player.playCardHandler(card)
+        assert.equal(player.selectedCard, card)
+        assert.equal(player.isKillLikeCard(card), true)
+        game.handleClickPlayer(target)
+        assert.equal(game.selectTargetPlayers[0], target)
+    }
+    player.playCardHandler(player.handCards[2])
+    assert.equal(player.selectedCard, player.handCards[1])
+})
+
+test('Wu Sheng switches between hand and equipment, clearing old targets', () => {
+    const { player, game, target } = makeWuShengPlayer()
+    player.equipments = [redWeaponId]
+    player.handleWuShengButtonClick()
+    player.playCardHandler(player.handCards[0])
+    game.handleClickPlayer(target)
+    player.selectEquipment(redWeaponId)
+    assert.equal(player.selectedCard, null)
+    assert.equal(player.selectedConversionEquipmentId, redWeaponId)
+    assert.equal(game.selectTargetPlayers.length, 0)
+    game.handleClickPlayer(target)
+    player.playCardHandler(player.handCards[1])
+    assert.equal(player.selectedConversionEquipmentId, null)
+    assert.equal(game.selectTargetPlayers.length, 0)
+    player.playCardHandler(player.handCards[1])
+    assert.equal(player.selectedCard, null)
+})
+
+test('Wu Sheng active hand/equipment kills send the exact API payload', async () => {
+    for (const useEquipment of [false, true]) {
+        const calls = []
+        const { player, game, target } = makeWuShengPlayer(async (...args) =>
+            calls.push(args.map((value) => Array.isArray(value) ? Array.from(value) : value)),
+        )
+        player.equipments = [redWeaponId]
+        player.handleWuShengButtonClick()
+        if (useEquipment) player.selectEquipment(redWeaponId)
+        else player.playCardHandler(player.handCards[0])
+        game.handleClickPlayer(target)
+        await player.submitWuSheng()
+        assert.deepEqual(calls, [['武聖', 'KILL', [useEquipment ? redWeaponId : redPeachId], 'target']])
+        assert.equal(player.handCards[0].played, !useEquipment)
+        assert.equal(player.wuShengMode, false)
+        assert.equal(player.selectedConversionEquipmentId, null)
+        assert.equal(game.selectTargetPlayers.length, 0)
+        assert.equal(player.event, '')
+        assert.equal(player.mainInstanceMap.checkModal.alpha, 0)
+        assert.equal(player.equipments[0], redWeaponId)
+    }
+})
+
+test('Wu Sheng responds to AskKill and borrowed sword with hand or equipment sources', async () => {
+    for (const event of ['AskKillEvent', 'BorrowedSwordEvent']) {
+        for (const useEquipment of [false, true]) {
+            const calls = []
+            const { player, game, target } = makeWuShengPlayer(async (...args) =>
+                calls.push(args.map((value) => Array.isArray(value) ? Array.from(value) : value)),
+            )
+            game.gameData.round.activePlayer = 'other'
+            game.gameData.round.showKill = true
+            player.event = event
+            player.eventData = { targetPlayerId: target.id }
+            player.equipments = [redWeaponId]
+            player.handleWuShengButtonClick()
+            if (useEquipment) player.selectEquipment(redWeaponId)
+            else player.playCardHandler(player.handCards[0])
+            game.handleClickPlayer(target)
+            assert.equal(game.selectTargetPlayers.length, 0)
+            await player.submitWuSheng()
+            assert.deepEqual(calls, [[
+                '武聖', 'KILL', [useEquipment ? redWeaponId : redPeachId],
+                event === 'BorrowedSwordEvent' ? 'target' : undefined,
+            ]])
+        }
+    }
+})
+
+test('Wu Sheng removes source weapon and offensive horse from range without mutating equipment', () => {
+    const { player, game, target } = makeWuShengPlayer()
+    game.getSeatDistance = () => 2
+    player.equipments = [redWeaponId]
+    player.handleWuShengButtonClick()
+    player.playCardHandler(player.handCards[0])
+    assert.equal(target.isOutofDistance, false)
+    player.selectEquipment(redWeaponId)
+    assert.equal(target.isOutofDistance, true)
+    game.handleClickPlayer(target)
+    assert.equal(game.selectTargetPlayers.length, 0)
+    assert.equal(player.equipments[0], redWeaponId)
+    player.equipments = [null, null, null, redHorseId]
+    player.playCardHandler(player.handCards[0])
+    assert.equal(target.isOutofDistance, false)
+    player.handleWuShengEquipmentClick(redHorseId)
+    assert.equal(target.isOutofDistance, true)
+    assert.equal(player.equipments[3], redHorseId)
+})
+
+test('Wu Sheng respects kill limit and cannot consume the crossbow exemption itself', async () => {
+    const calls = []
+    const { player, game, target } = makeWuShengPlayer(async (...args) => calls.push(args))
+    game.gameData.round.showKill = true
+    player.equipments = [redCrossbowId]
+    player.handleWuShengButtonClick()
+    player.selectEquipment(redCrossbowId)
+    assert.equal(player.selectedConversionEquipmentId, null)
+    assert.match(player.confirm.message, /出殺次數/)
+    player.mainInstanceMap.confirmModal.setAlpha(0)
+    player.playCardHandler(player.handCards[0])
+    assert.equal(player.selectedCard, player.handCards[0])
+    game.handleClickPlayer(target)
+    player.equipments = []
+    await player.submitWuSheng()
+    assert.equal(calls.length, 0)
+    assert.match(player.confirm.message, /出殺次數/)
+})
+
+test('Wu Sheng rejects invalid contexts, missing red cards, missing targets and stale sources', async () => {
+    for (const event of ['AskDodgeEvent', 'AskPeachEvent', 'AskPlayWardEvent']) {
+        const { player } = makeWuShengPlayer()
+        player.event = event
+        player.handleWuShengButtonClick()
+        assert.equal(player.wuShengMode, false)
+    }
+    for (const phase of ['Judgement', 'Draw', 'Discard']) {
+        const { player, game } = makeWuShengPlayer()
+        game.gameData.round.roundPhase = phase
+        player.handleWuShengButtonClick()
+        assert.equal(player.wuShengMode, false)
+    }
+    const calls = []
+    const { player } = makeWuShengPlayer(async (...args) => calls.push(args))
+    player.handleWuShengButtonClick()
+    await player.submitWuSheng()
+    player.mainInstanceMap.confirmModal.setAlpha(0)
+    player.playCardHandler(player.handCards[0])
+    await player.submitWuSheng()
+    assert.match(player.confirm.message, /攻擊範圍/)
+    player.handCards = []
+    await player.submitWuSheng()
+    assert.equal(calls.length, 0)
+    player.cancelWuShengMode()
+    player.mainInstanceMap.confirmModal.setAlpha(0)
+    player.handleWuShengButtonClick()
+    assert.match(player.confirm.message, /沒有紅色牌/)
+})
+
+test('Wu Sheng toggle cancels conversion but preserves the AskKill prompt without submitting', () => {
+    const { player, game } = makeWuShengPlayer()
+    player.event = 'AskKillEvent'
+    player.handleWuShengButtonClick()
+    player.playCardHandler(player.handCards[0])
+    player.handleWuShengButtonClick()
+    assert.equal(player.wuShengMode, false)
+    assert.equal(player.selectedCard, null)
+    assert.equal(player.event, 'AskKillEvent')
+    assert.equal(player.hint, '請出一張殺')
+    assert.deepEqual(player.handCards.map((card) => card.instance.alpha), [0.3, 0.3, 1])
+    player.handleWuShengButtonClick()
+    let skipped
+    player.gamePlayCardHandler = (_card, event) => { skipped = event }
+    player.handleCancelClick()
+    assert.equal(skipped, 'AskKillEvent')
+    assert.equal(player.event, '')
+    assert.equal(game.selectTargetPlayers.length, 0)
+})
+
+test('Wu Sheng prevents double submission and retains selection after API failure for retry', async () => {
+    const request = deferred()
+    const calls = []
+    const { player, game, target } = makeWuShengPlayer((...args) => {
+        calls.push(args)
+        return request.promise
+    })
+    player.handleWuShengButtonClick()
+    const source = player.handCards[0]
+    player.playCardHandler(source)
+    game.handleClickPlayer(target)
+    const pending = player.submitWuSheng()
+    await player.submitWuSheng()
+    player.handleCancelClick()
+    player.handleWuShengButtonClick()
+    player.playCardHandler(player.handCards[1])
+    assert.equal(calls.length, 1)
+    assert.equal(player.selectedCard, source)
+    request.reject(new Error('server rejected'))
+    await pending
+    assert.match(player.confirm.message, /server rejected/)
+    assert.equal(player.selectedCard, source)
+    assert.equal(player.wuShengMode, true)
+    assert.equal(source.played, false)
+    assert.equal(player.wuShengSubmission, null)
+    game.useSkillEffect = async (...args) => calls.push(args)
+    await player.submitWuSheng()
+    assert.equal(calls.length, 2)
+    assert.equal(source.played, true)
+})
+
+test('Wu Sheng old HTTP completion never clears a newer WebSocket AskKill response', async () => {
+    for (const fails of [false, true]) {
+        const request = deferred()
+        const { player } = makeWuShengPlayer(() => request.promise)
+        player.event = 'AskKillEvent'
+        player.eventData = { round: 1 }
+        player.handleWuShengButtonClick()
+        player.playCardHandler(player.handCards[0])
+        const pending = player.submitWuSheng()
+        const nextData = { round: 2 }
+        player.processEvent({ event: 'AskKillEvent', data: nextData })
+        if (fails) request.reject(new Error('old request failed'))
+        else request.resolve()
+        await pending
+        assert.equal(player.event, 'AskKillEvent')
+        assert.equal(player.eventData, nextData)
+        assert.equal(player.wuShengMode, false)
+        assert.equal(player.mainInstanceMap.checkModal.alpha, 1)
+        assert.equal(player.mainInstanceMap.confirmModal.alpha, 0)
+        assert.equal(player.wuShengSubmission, null)
+        if (fails) assert.match(player.notices[0].message, /old request failed/)
+    }
+})
+
+test('shared conversion selection preserves Guo Se diamond eligibility and equipment/hand switching', () => {
+    const { player, game, target } = makeWuShengPlayer()
+    player.generalId = 'WU006'
+    player.guoSeMode = true
+    player.equipments = [redCrossbowId]
+    player.refreshConversionEquipmentOptions()
+    assert.deepEqual(player.equipmentOptions, [redCrossbowId])
+    player.handleGuoSeCardClick(player.handCards[0])
+    assert.equal(player.selectedCard, null)
+    player.handleGuoSeCardClick(player.handCards[1])
+    assert.equal(player.selectedCard, player.handCards[1])
+    game.handleClickPlayer(target)
+    assert.equal(game.selectTargetPlayers[0], target)
+    player.selectEquipment(redCrossbowId)
+    assert.equal(player.selectedCard, null)
+    assert.equal(player.selectedConversionEquipmentId, redCrossbowId)
+    game.handleClickPlayer(target)
+    player.handleGuoSeCardClick(player.handCards[1])
+    assert.equal(player.selectedConversionEquipmentId, null)
+    assert.equal(game.selectTargetPlayers.length, 0)
+})
+
+test('new asks and mandatory discard clear Wu Sheng overlays and selected sources', () => {
+    for (const mandatoryDiscard of [false, true]) {
+        const { player, game, target } = makeWuShengPlayer()
+        player.equipments = [redWeaponId]
+        player.handleWuShengButtonClick()
+        player.selectEquipment(redWeaponId)
+        game.handleClickPlayer(target)
+        if (mandatoryDiscard) player.askDiscardCards(1)
+        else player.processEvent({ event: 'AskDodgeEvent', data: {} })
+        assert.equal(player.wuShengMode, false)
+        assert.equal(player.selectedConversionEquipmentId, null)
+        assert.equal(player.equipmentOptions.length, 0)
+        assert.equal(game.selectTargetPlayers.length, 0)
+        if (mandatoryDiscard) assert.equal(player.discardMode, true)
+        else assert.equal(player.event, 'AskDodgeEvent')
+    }
+})
 
 function makeZhiHengPlayer(useSkillEffect = async () => {}) {
     const player = makePlayer({
@@ -768,6 +1100,7 @@ test('cleanup preserves reactive asks, local selection modes, and visible modals
         'selectedCard',
         'guoSeMode',
         'longDanMode',
+        'wuShengMode',
         'viperSpearMode',
         'heavenlyDoubleHalberdMode',
         'playerPick',

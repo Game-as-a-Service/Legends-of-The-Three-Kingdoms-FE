@@ -51,6 +51,9 @@ export default class MainPlayer extends Player {
     jiJiangButton?: Phaser.GameObjects.Container
     longDanMode: boolean = false
     longDanButton?: Phaser.GameObjects.Container
+    wuShengMode: boolean = false
+    wuShengButton?: Phaser.GameObjects.Container
+    wuShengSubmission: object | null = null
     playerPick: {
         candidates: Player[]
         selected: Player | null
@@ -237,6 +240,8 @@ export default class MainPlayer extends Player {
         skipContainer.setAlpha(0)
         this.skipInstance = skipContainer
         skipbtn.on('pointerdown', () => {
+            if (this.wuShengSubmission) return
+            this.cancelWuShengMode()
             this.clearLongDanMode()
             if (this.event === 'AskDodgeEvent' || this.event === 'AskPeachEvent') {
                 this.gamePlayCardHandler({}, this.event)
@@ -281,6 +286,7 @@ export default class MainPlayer extends Player {
         this.createRenDeButton(scene)
         this.createJiJiangButton(scene)
         this.createLongDanButton(scene)
+        this.createWuShengButton(scene)
     }
     test() {
         console.log('test')
@@ -347,6 +353,7 @@ export default class MainPlayer extends Player {
         }
     }
     playCardHandler = (card: Card) => {
+        if (this.wuShengSubmission) return
         // console.log(
         //     'playCardHandler',
         //     card,
@@ -404,6 +411,10 @@ export default class MainPlayer extends Player {
         }
         if (this.guoSeMode && !this.event) {
             this.handleGuoSeCardClick(card)
+            return
+        }
+        if (this.wuShengMode) {
+            this.handleWuShengCardClick(card)
             return
         }
         if (this.isKillLikeCard(card) && !this.canUseCardAsKill(card)) {
@@ -634,6 +645,7 @@ export default class MainPlayer extends Player {
         // }
     }
     askDiscardCards = (discardCount: number) => {
+        this.cancelWuShengMode()
         this.discardMode = true
         this.discardCount = discardCount
         if (this.checkBtnInstance) {
@@ -715,7 +727,12 @@ export default class MainPlayer extends Player {
             card.name === '閃'
         )
     }
-    isKillLikeCard = (card: Card) => card.name === '殺' || this.isLongDanKillCard(card)
+
+    isKillLikeCard = (card: Card) =>
+        card.name === '殺' ||
+        this.isLongDanKillCard(card) ||
+        (this.wuShengMode && this.isWuShengAvailable() && this.isRedCardId(card.id))
+
     canUseCardAsDodge = (card: Card) => {
         if (card.name === '閃') return true
         if (this.isLongDanDodgeCard(card)) return true
@@ -727,9 +744,13 @@ export default class MainPlayer extends Player {
         if (this.event === 'AskKillEvent' || this.event === 'BorrowedSwordEvent') return true
         if (this.event === 'AskDodgeEvent' && this.canUseCardAsDodge(card)) return true
         if (this.game?.getActivePlayer() !== this.id) return true
+        return this.canUseAnotherActiveKill()
+    }
+
+    canUseAnotherActiveKill = (excludedEquipmentId?: ThreeKingdomsCardIds | null) => {
         if (this.game?.gameData?.round?.showKill !== true) return true
         const weaponCardId = this.equipments[0]
-        if (!weaponCardId) return false
+        if (!weaponCardId || weaponCardId === excludedEquipmentId) return false
         const weaponCard = threeKingdomsCards[weaponCardId]
         return weaponCard?.name === '諸葛連弩'
     }
@@ -744,7 +765,14 @@ export default class MainPlayer extends Player {
         const canUseDuringTurn = this.game?.getActivePlayer() === this.id && !this.event
         const canUseForAskKill = this.isKillResponseEvent()
         if (!canUseDuringTurn && !canUseForAskKill) return false
-        if (this.discardMode || this.reactionMode || this.selectedCard) return false
+        if (
+            this.discardMode ||
+            this.reactionMode ||
+            this.selectedCard ||
+            this.wuShengMode ||
+            this.wuShengSubmission
+        )
+            return false
         return this.handCards.filter((card) => !card.played).length >= 2
     }
     handleWeaponClick = () => {
@@ -1008,6 +1036,7 @@ export default class MainPlayer extends Player {
         }
         this.clearGuoSeMode()
         this.clearLongDanMode()
+        this.cancelWuShengMode()
         this.event = event.event
         this.eventData = event.data
         switch (this.event) {
@@ -1385,7 +1414,7 @@ export default class MainPlayer extends Player {
     updatePlayerData(data: any): void {
         super.updatePlayerData(data)
         this.bindWeaponInteraction()
-        if (this.guoSeMode) {
+        if (this.guoSeMode || this.wuShengMode) {
             if (
                 this.selectedConversionEquipmentId &&
                 !this.equipments.includes(this.selectedConversionEquipmentId)
@@ -1402,7 +1431,8 @@ export default class MainPlayer extends Player {
                     this.mainInstanceMap.checkModal?.setAlpha(0)
                 }
             }
-            this.applyGuoSeEquipmentOptions()
+            this.refreshConversionEquipmentOptions()
+            if (this.wuShengMode) this.updateWuShengTargets()
         }
         if (data.hand.cardIds.join() !== this.hand.cardIds.join()) {
             // 保留相同的卡片 只處理不同的卡片
@@ -1444,6 +1474,13 @@ export default class MainPlayer extends Player {
             //     this.addHandCard(cardId)
             // })
             // this.arrangeCards()
+        }
+        if (this.wuShengMode) {
+            if (this.selectedCard && !this.handCards.includes(this.selectedCard)) {
+                this.selectedCard = null
+                this.clearConversionTargets()
+            }
+            this.applyWuShengMode()
         }
     }
     // updatePlayerData(data: any) {
@@ -1735,6 +1772,7 @@ export default class MainPlayer extends Player {
             this.selectedCard ||
             this.guoSeMode ||
             this.longDanMode ||
+            this.wuShengMode ||
             this.viperSpearMode ||
             this.heavenlyDoubleHalberdMode ||
             this.playerPick
@@ -1783,6 +1821,7 @@ export default class MainPlayer extends Player {
         return { targetPlayerId }
     }
     resetBorrowedSwordResponse = () => {
+        this.cancelWuShengMode()
         this.event = ''
         this.eventData = null
         this.reactionType = ''
@@ -2003,6 +2042,11 @@ export default class MainPlayer extends Player {
     }
     handleCheckClickInternal = () => {
         console.log('確認 按鈕被按下', this.selectedCard, this.event)
+        if (this.wuShengSubmission) return
+        if (this.wuShengMode) {
+            this.submitWuSheng()
+            return
+        }
         if (this.playerPick) {
             if (this.playerPick.maxSelections > 1) {
                 const targets = this.playerPick.selectedList
@@ -2238,6 +2282,8 @@ export default class MainPlayer extends Player {
     }
     handleCancelClick = () => {
         console.log('否 按鈕被按下')
+        if (this.wuShengSubmission) return
+        this.cancelWuShengMode()
         if (this.playerPick) {
             this.playerPick.onCancel()
             return
@@ -2480,8 +2526,12 @@ export default class MainPlayer extends Player {
     }
     handleGuoSeEquipmentClick = (cardId: ThreeKingdomsCardIds) => {
         if (!this.guoSeMode || this.event) return
+        this.handleConversionEquipmentClick(cardId)
+    }
+
+    handleConversionEquipmentClick = (cardId: ThreeKingdomsCardIds) => {
         // 改選裝備：把已選的手牌放回去
-        this.deselectGuoSeHandCard()
+        this.deselectConversionHandCard()
         if (this.game) {
             this.game.selectTargetPlayers.forEach((player) => player.setPlayerSelected(false))
             this.game.selectTargetPlayers = []
@@ -2494,9 +2544,11 @@ export default class MainPlayer extends Player {
             this.resetOutofDistance()
             this.mainInstanceMap.checkModal?.setAlpha(1)
         }
-        this.applyGuoSeEquipmentOptions()
+        this.refreshConversionEquipmentOptions()
+        if (this.wuShengMode) this.updateWuShengTargets()
     }
-    deselectGuoSeHandCard = () => {
+
+    deselectConversionHandCard = () => {
         const card = this.selectedCard
         if (!card) return
         this.selectedCard = null
@@ -2510,10 +2562,25 @@ export default class MainPlayer extends Player {
     }
     handleGuoSeCardClick = (card: Card) => {
         if (!this.isDiamondCard(card)) return
+        this.handleConversionCardClick(card)
+    }
+
+    refreshConversionEquipmentOptions = () => {
+        if (this.wuShengMode) {
+            this.showConversionEquipmentOptions(
+                (cardId) => this.isRedCardId(cardId),
+                (cardId) => this.handleWuShengEquipmentClick(cardId),
+            )
+        } else if (this.guoSeMode) {
+            this.applyGuoSeEquipmentOptions()
+        }
+    }
+
+    handleConversionCardClick = (card: Card) => {
         // 改選手牌：取消已選的裝備
         if (this.selectedConversionEquipmentId) {
             this.selectedConversionEquipmentId = null
-            this.applyGuoSeEquipmentOptions()
+            this.refreshConversionEquipmentOptions()
         }
         const previousCard = this.selectedCard
         if (previousCard) {
@@ -2532,6 +2599,7 @@ export default class MainPlayer extends Player {
         if (previousCard === card) {
             this.selectedCard = null
             this.mainInstanceMap.checkModal?.setAlpha(0)
+            this.resetOutofDistance()
             return
         }
         this.selectedCard = card
@@ -2543,6 +2611,7 @@ export default class MainPlayer extends Player {
             ease: 'Power2',
         })
         this.resetOutofDistance()
+        if (this.wuShengMode) this.updateWuShengTargets()
         this.mainInstanceMap.checkModal?.setAlpha(1)
     }
     submitGuoSe = async () => {
@@ -3165,6 +3234,257 @@ export default class MainPlayer extends Player {
             scene: this.scene,
         })
         finish()
+    }
+
+    isWuShengAvailable = () => {
+        return this.general?.name === '關羽' || this.generalId === 'SHU002'
+    }
+
+    isRedCardId = (cardId?: ThreeKingdomsCardIds | null) => {
+        if (!cardId) return false
+        const suit = threeKingdomsCards[cardId]?.suit
+        return suit === 'heart' || suit === 'diamond'
+    }
+
+    canActivateWuSheng = () => {
+        if (!this.isWuShengAvailable() || this.hp <= 0) return false
+        if (this.isKillResponseEvent()) return true
+        const round = this.game?.gameData.round
+        return (
+            !this.event &&
+            !this.reactionMode &&
+            round?.roundPhase === 'Action' &&
+            round.currentRoundPlayer === this.id &&
+            this.game?.getActivePlayer() === this.id
+        )
+    }
+
+    createWuShengButton = (scene: Phaser.Scene) => {
+        if (!this.isWuShengAvailable()) return
+        this.wuShengButton = this.createSkillButton(scene, '武聖', 0xdc2626, () =>
+            this.handleWuShengButtonClick(),
+        )
+    }
+
+    handleWuShengButtonClick = () => {
+        if (this.wuShengSubmission) return
+        if (this.wuShengMode) {
+            this.cancelWuShengMode()
+            return
+        }
+        if (!this.canActivateWuSheng()) {
+            this.showKillBlockedReason('武聖只能在自己的出牌階段，或需要出殺時發動。')
+            return
+        }
+        if (
+            this.hasOpenModal() ||
+            this.discardMode ||
+            this.viperSpearMode ||
+            this.heavenlyDoubleHalberdMode ||
+            this.guoSeMode ||
+            this.longDanMode ||
+            this.playerPick
+        ) {
+            this.showKillBlockedReason('請先完成目前的出牌動作。')
+            return
+        }
+        if (
+            !this.handCards.some((card) => !card.played && this.isRedCardId(card.id)) &&
+            !this.equipments.some((cardId) => this.isRedCardId(cardId))
+        ) {
+            this.showKillBlockedReason('你沒有紅色牌（手牌或裝備區），無法發動武聖。')
+            return
+        }
+        this.deselectConversionHandCard()
+        this.clearConversionTargets()
+        this.wuShengMode = true
+        this.applyWuShengMode()
+    }
+
+    applyWuShengMode = () => {
+        this.wuShengButton?.setScale(1.1)
+        this.handCards.forEach((card) =>
+            card.instance.setAlpha(!card.played && this.isRedCardId(card.id) ? 1 : 0.3),
+        )
+        this.refreshConversionEquipmentOptions()
+        const hintText: Phaser.GameObjects.Text = this.hintInstance.getAt(0)
+        hintText?.setText(
+            this.isKillResponseEvent()
+                ? '武聖：請選擇一張紅色牌（手牌或裝備區）當殺回應'
+                : '武聖：請選擇一張紅色牌（手牌或裝備區）當殺，再選擇攻擊目標',
+        )
+        this.hintInstance?.setAlpha(1)
+        this.mainInstanceMap.checkModal?.setAlpha(1)
+    }
+
+    handleWuShengCardClick = (card: Card) => {
+        if (this.wuShengSubmission || !this.wuShengMode || !this.canActivateWuSheng()) return
+        if (card.played || !this.handCards.includes(card) || !this.isRedCardId(card.id)) return
+        if (!this.isKillResponseEvent() && !this.canUseAnotherActiveKill()) {
+            this.showKillBlockedReason('不能出殺：本回合已經出過殺，且沒有諸葛連弩。')
+            return
+        }
+        this.handleConversionCardClick(card)
+    }
+
+    handleWuShengEquipmentClick = (cardId: ThreeKingdomsCardIds) => {
+        if (this.wuShengSubmission || !this.wuShengMode || !this.canActivateWuSheng()) return
+        if (!this.equipments.includes(cardId) || !this.isRedCardId(cardId)) return
+        if (!this.isKillResponseEvent() && !this.canUseAnotherActiveKill(cardId)) {
+            this.showKillBlockedReason('不能出殺：移除來源裝備後，本回合已達出殺次數限制。')
+            return
+        }
+        this.handleConversionEquipmentClick(cardId)
+    }
+
+    canAttackWithWuSheng = (player: Player) => {
+        return (
+            player.id !== this.id &&
+            player.hp > 0 &&
+            (this.game?.canAttack(this, player, this.selectedConversionEquipmentId) ?? false)
+        )
+    }
+
+    updateWuShengTargets = () => {
+        if (this.event) {
+            this.resetOutofDistance()
+            return
+        }
+        this.seats.forEach((player) => player.setOutOfDistance(!this.canAttackWithWuSheng(player)))
+    }
+
+    handleWuShengTargetClick = (player: Player) => {
+        if (
+            this.wuShengSubmission ||
+            this.event ||
+            (!this.selectedCard && !this.selectedConversionEquipmentId) ||
+            !this.canAttackWithWuSheng(player)
+        ) {
+            return
+        }
+        const wasSelected = this.game?.selectTargetPlayers.some((target) => target.id === player.id)
+        this.clearConversionTargets()
+        if (!wasSelected && this.game) {
+            player.setPlayerSelected(true, 'from')
+            this.game.selectTargetPlayers = [player]
+        }
+        this.mainInstanceMap.checkModal?.setAlpha(1)
+    }
+
+    clearConversionTargets = () => {
+        if (this.game) {
+            this.game.selectTargetPlayers.forEach((player) => player.setPlayerSelected(false))
+            this.game.selectTargetPlayers = []
+        }
+        this.resetOutofDistance()
+    }
+
+    cancelWuShengMode = () => {
+        if (!this.wuShengMode) return
+        this.deselectConversionHandCard()
+        this.clearConversionTargets()
+        this.wuShengMode = false
+        this.selectedConversionEquipmentId = null
+        this.wuShengButton?.setScale(1)
+        this.clearConversionEquipmentOptions()
+        this.handCards.forEach((card) =>
+            card.instance.setAlpha(this.isKillResponseEvent() && card.name !== '殺' ? 0.3 : 1),
+        )
+        const hintText: Phaser.GameObjects.Text = this.hintInstance.getAt(0)
+        if (this.event === 'BorrowedSwordEvent') {
+            const { targetPlayerId } = this.getBorrowedSwordKillContext()
+            const targetName = this.seats.find((player) => player.id === targetPlayerId)?.general
+                ?.name
+            hintText?.setText(`請對${targetName || targetPlayerId || '指定目標'}出一張殺`)
+        } else {
+            hintText?.setText('請出一張殺')
+        }
+        this.hintInstance?.setAlpha(this.isKillResponseEvent() ? 1 : 0)
+        this.mainInstanceMap.checkModal?.setAlpha(this.isKillResponseEvent() ? 1 : 0)
+    }
+
+    submitWuSheng = async () => {
+        if (this.wuShengSubmission) return
+        const game = this.game
+        const card = this.selectedCard
+        const equipmentId = this.selectedConversionEquipmentId
+        const sourceCardId = card?.id ?? equipmentId
+        if (
+            !game ||
+            !this.wuShengMode ||
+            !this.canActivateWuSheng() ||
+            !sourceCardId ||
+            !this.isRedCardId(sourceCardId) ||
+            (card
+                ? card.played || !this.handCards.includes(card)
+                : !this.equipments.includes(sourceCardId))
+        ) {
+            this.showKillBlockedReason('武聖：請在需要出殺時選擇一張有效的紅色牌。')
+            return
+        }
+        const event = this.event
+        const eventData = this.eventData
+        const target = !event ? game.selectTargetPlayers[0] : undefined
+        const targetPlayerId =
+            event === 'BorrowedSwordEvent'
+                ? this.getBorrowedSwordKillContext().targetPlayerId
+                : target?.id
+        if (!event) {
+            if (!this.canUseAnotherActiveKill(equipmentId)) {
+                this.showKillBlockedReason('不能出殺：移除來源裝備後，本回合已達出殺次數限制。')
+                return
+            }
+            if (!target || !this.canAttackWithWuSheng(target)) {
+                this.showKillBlockedReason('武聖：請選擇移除來源裝備後攻擊範圍內的目標。')
+                return
+            }
+        } else if (event === 'BorrowedSwordEvent' && !targetPlayerId) {
+            this.showKillBlockedReason('不能出殺：借刀殺人缺少指定攻擊目標。')
+            return
+        }
+        const submission = {}
+        this.wuShengSubmission = submission
+        try {
+            await game.useSkillEffect('武聖', 'KILL', [sourceCardId], targetPlayerId)
+        } catch (error: unknown) {
+            const data = isAxiosError<{ message?: string }>(error)
+                ? error.response?.data
+                : undefined
+            const message =
+                data?.message ?? (error instanceof Error ? error.message : String(error))
+            killLog('error', '武聖 API 失敗', { message, sourceCardId })
+            if (this.event === event && this.eventData === eventData) {
+                this.showKillBlockedReason(`武聖發動失敗：${message}`)
+            } else {
+                this.showResponseFailureNotice(`武聖發動失敗：${message}`)
+            }
+            return
+        } finally {
+            if (this.wuShengSubmission === submission) this.wuShengSubmission = null
+        }
+        // WebSocket 可能先送來下一個詢問；舊請求不得清掉新詢問。
+        if (this.event !== event || this.eventData !== eventData || !this.wuShengMode) return
+        const attackedPlayer = target ?? this.seats.find((player) => player.id === targetPlayerId)
+        if (attackedPlayer) {
+            atkLine({
+                endPoint: new Phaser.Math.Vector2(
+                    attackedPlayer.instance.x,
+                    attackedPlayer.instance.y,
+                ),
+                scene: this.scene,
+            })
+        }
+        this.selectedCard = null
+        if (card && this.handCards.includes(card)) card.playCard()
+        this.cancelWuShengMode()
+        this.event = ''
+        this.eventData = null
+        this.reactionType = ''
+        this.reactionMode = false
+        this.handCards.forEach((handCard) => handCard.instance.setAlpha(1))
+        this.mainInstanceMap.confirmModal?.setAlpha(0)
+        this.mainInstanceMap.checkModal?.setAlpha(0)
+        this.hintInstance?.setAlpha(0)
     }
     isLongDanConvertedCard = (card: Card) => {
         return this.isLongDanDodgeCard(card) || this.isLongDanKillCard(card)

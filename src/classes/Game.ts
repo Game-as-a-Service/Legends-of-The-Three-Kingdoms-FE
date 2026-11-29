@@ -225,6 +225,10 @@ export default class Game {
             this.me.mainInstanceMap.checkModal?.setAlpha(1)
             return
         }
+        if (this.me.wuShengMode) {
+            this.me.handleWuShengTargetClick(player)
+            return
+        }
         if (this.me.viperSpearMode) {
             if (!player.isOutofDistance) {
                 this.me.handleViperSpearTarget(player)
@@ -1113,16 +1117,20 @@ export default class Game {
         const seatDistance = Math.abs(playerIndex - targetIndex)
         return Math.min(seatDistance, seats.length - seatDistance)
     }
-    canAttack = (player: Player, targetPlayer: Player) => {
+    canAttack = (
+        player: Player,
+        targetPlayer: Player,
+        excludedEquipmentId?: ThreeKingdomsCardIds | null,
+    ) => {
         // 計算兩者的距離，死亡玩家不佔用距離
         let distance = this.getSeatDistance(player, targetPlayer)
         if (!Number.isFinite(distance)) return false
         if (targetPlayer.equipments[2]) distance += 1
-        if (player.equipments[3]) {
+        if (player.equipments[3] && player.equipments[3] !== excludedEquipmentId) {
             distance -= 1
         }
         if (player.hasHorseSkill()) distance -= 1
-        if (player.equipments[0]) {
+        if (player.equipments[0] && player.equipments[0] !== excludedEquipmentId) {
             // 考慮武器攻擊距離
             const weaponCard = threeKingdomsCards[player.equipments[0]]
             const weaponFeature = weaponFeatures[weaponCard.name]
