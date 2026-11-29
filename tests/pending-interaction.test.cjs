@@ -1387,3 +1387,91 @@ test('沒有對應轉化技事件時照原牌名顯示', () => {
         '閃',
     )
 })
+
+const generalCards = JSON.parse(
+    fs.readFileSync(path.join(root, 'assets/generalCards.json'), 'utf8'),
+)
+
+function makeJieYinPlayer(useSkillEffect = async () => {}) {
+    const player = makePlayer({ getActivePlayer: () => 'me', useSkillEffect })
+    player.generalId = 'WU008'
+    player.hp = 2
+    player.hand.cardIds = ['SDA079', 'SHA027']
+    player.showKillBlockedReason = (message) => player.notices.push({ message })
+    const seat = (id, generalId, hp, roleId = 'Rebel') => ({
+        id,
+        hp,
+        roleId,
+        general: generalCards[generalId],
+        setPlayerSelected() {},
+        setOutOfDistance() {},
+    })
+    player.seats = [
+        seat('wounded-male', 'SHU006', 3), // 馬超 4/3
+        seat('healthy-male', 'WU002', 4), // 甘寧 4/4
+        seat('wounded-female', 'WEI007', 1), // 甄姬 3/1
+        seat('dead-male', 'WEI001', 0), // 曹操 已死亡
+        seat('monarch-male', 'SHU001', 4, 'Monarch'), // 劉備 主公 5/4
+        seat('me', 'WU008', 2),
+    ]
+    player.beginPlayerPick = (options) => {
+        player.pick = options
+    }
+    return player
+}
+
+test('Jie Yin candidates are alive, wounded males other than self (monarch max HP +1)', () => {
+    const player = makeJieYinPlayer()
+    assert.deepEqual(
+        player.getJieYinCandidates().map((p) => p.id),
+        ['wounded-male', 'monarch-male'],
+    )
+})
+
+test('Jie Yin is blocked before any modal when no wounded male exists', () => {
+    let requests = 0
+    const player = makeJieYinPlayer(() => requests++)
+    player.seats = player.seats.filter((p) => !['wounded-male', 'monarch-male'].includes(p.id))
+    player.handleJieYinButtonClick()
+    assert.equal(player.confirm, undefined)
+    assert.match(player.notices[0].message, /沒有已受傷的男性角色/)
+    assert.equal(requests, 0)
+})
+
+test('Jie Yin submits two card IDs and the chosen target', async () => {
+    const requests = []
+    const player = makeJieYinPlayer((...args) => requests.push(args))
+    player.handleJieYinButtonClick()
+    assert.match(player.confirm.message, /選擇一名已受傷的男性角色/)
+    player.confirm.handleConfirm()
+    assert.equal(player.selection.minSelectionCount, 2)
+    player.selection.handleConfirm(['SDA079', 'SHA027'])
+    assert.deepEqual(
+        player.pick.candidates.map((p) => p.id),
+        ['wounded-male', 'monarch-male'],
+    )
+    player.pick.onConfirm(player.pick.candidates[0])
+    await flush()
+    assert.equal(requests.length, 1)
+    assert.deepEqual(
+        [requests[0][0], requests[0][1], Array.from(requests[0][2]), requests[0][3]],
+        ['結姻', 'ACCEPT', ['SDA079', 'SHA027'], 'wounded-male'],
+    )
+    assert.equal(player.mainInstanceMap.selectCardModal.alpha, 0)
+})
+
+test('Jie Yin cancellation at any step does not submit', () => {
+    let requests = 0
+    const player = makeJieYinPlayer(() => requests++)
+    player.handleJieYinButtonClick()
+    player.confirm.handleCancel()
+    player.handleJieYinButtonClick()
+    player.confirm.handleConfirm()
+    player.selection.handleCancel()
+    player.handleJieYinButtonClick()
+    player.confirm.handleConfirm()
+    player.selection.handleConfirm(['SDA079', 'SHA027'])
+    player.pick.onCancel()
+    assert.equal(player.mainInstanceMap.selectCardModal.alpha, 0)
+    assert.equal(requests, 0)
+})

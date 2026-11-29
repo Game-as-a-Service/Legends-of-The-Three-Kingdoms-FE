@@ -790,7 +790,7 @@ POST /api/games/{gameId}/player:useSkillEffect
 | 苦肉（黃蓋）            | HP ≥ 2          | `ACCEPT`                         | —                                          | —              |
 | 反間（周瑜）第一段      | 每回合 1 次     | `ACCEPT`                         | [要給的手牌 id]                            | 目標玩家       |
 | 反間 第二段（目標回應） | —               | `SPADE`/`HEART`/`DIAMOND`/`CLUB` | —                                          | —              |
-| 結姻（孫尚香）          | 每回合 1 次     | `ACCEPT`                         | 2 張手牌 id（傷最重者由系統判定）          | —              |
+| 結姻（孫尚香）          | 每回合 1 次     | `ACCEPT`                         | 2 張手牌 id                                | 已受傷的男性角色（必填） |
 | 仁德（劉備）            | 回血每回合 1 次；可多次發動 | `ACCEPT`                         | 要給的手牌 id（≥1；累積 2 張回 1 體力）    | 接收者；或 `targetPlayerIds` 逐張指定、一次分給多人 |
 
 ### 轉化牌技（choice = 轉化目標型別）
