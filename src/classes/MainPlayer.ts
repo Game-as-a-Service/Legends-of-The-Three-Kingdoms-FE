@@ -47,6 +47,7 @@ export default class MainPlayer extends Player {
     jieYinButton?: Phaser.GameObjects.Container
     zhiHengButton?: Phaser.GameObjects.Container
     zhiHengSubmitting: boolean = false
+    jieYinSubmitting: boolean = false
     renDeButton?: Phaser.GameObjects.Container
     jiJiangButton?: Phaser.GameObjects.Container
     longDanMode: boolean = false
@@ -2808,6 +2809,16 @@ export default class MainPlayer extends Player {
             this.handleJieYinButtonClick(),
         )
     }
+    // 結姻可選的目標：存活、不是自己、男性、已受傷。
+    // 性別與體力上限取自 assets/generalCards.json（Player.general），主公體力上限 +1（同 initHpInstance）。
+    getJieYinCandidates = (): Player[] => {
+        return this.seats.filter((player) => {
+            if (player.id === this.id || player.hp <= 0) return false
+            if (player.general?.gender !== 'male') return false
+            const maxHp = (player.general?.hp ?? 0) + (player.roleId === 'Monarch' ? 1 : 0)
+            return player.hp < maxHp
+        })
+    }
     handleJieYinButtonClick = () => {
         const isMyTurn = this.game?.getActivePlayer() === this.id
         if (!isMyTurn || this.event || this.discardMode || this.reactionMode) {
@@ -2819,7 +2830,8 @@ export default class MainPlayer extends Player {
             this.viperSpearMode ||
             this.heavenlyDoubleHalberdMode ||
             this.selectedCard ||
-            this.playerPick
+            this.playerPick ||
+            this.jieYinSubmitting
         ) {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
@@ -2829,9 +2841,18 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('你的手牌不足 2 張，無法發動結姻。')
             return
         }
+        const candidates = this.getJieYinCandidates()
+        if (candidates.length === 0) {
+            this.showKillBlockedReason('場上沒有已受傷的男性角色，無法發動結姻。')
+            return
+        }
+        const finish = () => {
+            this.closeSelectCardModal()
+            this.clearPlayerPick()
+        }
         this.useConfirmModal({
             message:
-                '是否發動結姻？每回合限一次。棄置兩張手牌，你與體力最少的受傷男性角色各回復 1 點體力。',
+                '是否發動結姻？每回合限一次。棄置兩張手牌，並選擇一名已受傷的男性角色，你與其各回復 1 點體力。',
             confirmText: '發動',
             cancelText: '取消',
             handleConfirm: () => {
@@ -2844,9 +2865,16 @@ export default class MainPlayer extends Player {
                     minSelectionCount: 2,
                     confirmText: '確定',
                     cancelText: '取消',
-                    handleConfirm: (cardIds: ThreeKingdomsCardIds[]) =>
-                        this.submitJieYin(cardIds.map(String)),
-                    handleCancel: () => this.closeSelectCardModal(),
+                    handleConfirm: (cardIds: ThreeKingdomsCardIds[]) => {
+                        const selectedIds = cardIds.map(String)
+                        this.beginPlayerPick({
+                            message: '結姻：請選擇一名已受傷的男性角色',
+                            candidates,
+                            onConfirm: (target) => this.submitJieYin(selectedIds, target, finish),
+                            onCancel: finish,
+                        })
+                    },
+                    handleCancel: finish,
                 })
             },
             handleCancel: () => {
@@ -2854,19 +2882,23 @@ export default class MainPlayer extends Player {
             },
         })
     }
-    submitJieYin = async (cardIds: string[]) => {
+    submitJieYin = async (cardIds: string[], target: Player, finish: () => void) => {
+        if (this.jieYinSubmitting) return
+        this.jieYinSubmitting = true
         try {
-            await this.game?.useSkillEffect('結姻', 'ACCEPT', cardIds)
+            await this.game?.useSkillEffect('結姻', 'ACCEPT', cardIds, target.id)
         } catch (error: any) {
             const data = error?.response?.data
             console.error('結姻 API 失敗', error?.response?.status, data)
-            this.closeSelectCardModal()
+            finish()
             this.showKillBlockedReason(
                 `結姻發動失敗：${data?.message ?? error?.message ?? '未知錯誤'}`,
             )
             return
+        } finally {
+            this.jieYinSubmitting = false
         }
-        this.closeSelectCardModal()
+        finish()
     }
     isZhiHengAvailable = () => {
         return this.general?.name === '孫權' || this.generalId === 'WU001'
