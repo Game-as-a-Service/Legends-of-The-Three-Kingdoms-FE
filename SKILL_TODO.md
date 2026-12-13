@@ -56,7 +56,7 @@
 
 - [x] 武聖（關羽）— `MainPlayer` 的武聖按鈕（`wuShengMode`，`SHU002` 或武將名稱）：紅桃／方塊手牌或裝備欄藍框選牌 → `useSkillEffect('武聖', 'KILL', [cardId], targetId)`。支援主動出殺、南蠻／決鬥的 `AskKillEvent` 及借刀殺人（固定指定目標）；主動出殺以移除來源裝備後的攻擊距離／諸葛連弩限制判斷。再次點技能鈕只取消轉化；回應時按「否」放棄出殺。送出中防重複，API 失敗保留選擇供重試，新詢問不被舊請求清除（裝備轉化需後端 PR #302）。
 - [x] 龍膽（趙雲）— `MainPlayer` 的龍膽按鈕（`longDanButton`，趙雲 id 暫以 `SHU005` 判斷），可切換：被問閃（`AskDodgeEvent`）時殺亮起可當閃 → `useSkillEffect('龍膽', 'DODGE', [殺 id])`；需要出殺（自己出牌階段主動出殺、`AskKillEvent`、`BorrowedSwordEvent`）時閃亮起可當殺 → `useSkillEffect('龍膽', 'KILL', [閃 id], targetId)`（主動與借刀殺人帶攻擊目標）
-- [ ] 奇襲（甘寧）— `DISMANTLE`，黑牌（手牌或裝備區，後端 PR #302）當過河拆橋，可沿用 `showConversionEquipmentOptions`，目標必填，後續走 `useDismantleEffect`
+- [x] 奇襲（甘寧）— `MainPlayer` 的奇襲按鈕（`qiXiMode`，`WU002` 或武將名稱），僅自己的出牌階段可發動、次數與距離不限：黑桃／梅花手牌或裝備欄藍框選一張黑色牌 → 選目標（其他存活、且手牌／裝備區／判定區有牌的角色）→ 確定送出 `useSkillEffect('奇襲', 'DISMANTLE', [cardId], targetId)`。之後走一般過河拆橋流程：先問無懈，生效後收到 `AskChooseDismantleCardEvent` 選要拆的牌（`useDismantleEffect`）。再按技能鈕或「否」取消不送請求；送出中防重複，API 失敗保留選擇供重試；新詢問、強制棄牌、死亡會清掉奇襲模式，出牌階段的殘留狀態清理視其為進行中的選牌。
 
 ### D. 前端有武將資料，但 API_DOC 未列技能（待向後端確認）
 

@@ -279,6 +279,10 @@ export default class Game {
             this.me.handleWuShengTargetClick(player)
             return
         }
+        if (this.me.qiXiMode) {
+            this.me.handleQiXiTargetClick(player)
+            return
+        }
         if (this.me.viperSpearMode) {
             if (!player.isOutofDistance) {
                 this.me.handleViperSpearTarget(player)

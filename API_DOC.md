@@ -803,7 +803,7 @@ POST /api/games/{gameId}/player:useSkillEffect
 | 武聖（關羽） | `KILL`           | [紅色手牌或裝備 id] | 主動殺／借刀殺人必填 | 主動出殺（topBehavior 空）、南蠻／決鬥的 KILL response，或借刀殺人指定目標 |
 | 龍膽（趙雲） | `KILL` / `DODGE` | [閃 id] / [殺 id] | 主動殺必填     | 殺↔閃雙向；回應問閃用 DODGE、回應需殺用 KILL；問閃時亦可直接以 `player:playCard` 打出殺，後端自動視為發動龍膽（issue #229） |
 | 傾國（甄姬） | `DODGE`          | [黑色手牌 id]     | —              | 被問閃時（被殺/萬箭/方天畫戟）；亦可直接以 `player:playCard` 打出黑牌，後端自動視為發動傾國（issue #229）                    |
-| 奇襲（甘寧） | `DISMANTLE`      | [黑色手牌 id]     | 必填           | 主動；後續走 useDismantleEffect                                                                                              |
+| 奇襲（甘寧） | `DISMANTLE`      | [黑色手牌或裝備 id] | 必填           | 主動，次數與距離不限；先問無懈，生效後 `AskChooseDismantleCardEvent` → useDismantleEffect |
 | 國色（大喬） | `CONTENTMENT`    | [方塊手牌 id]     | 必填           | 主動；牌以樂不思蜀身份進判定區                                                                                               |
 
 轉化殺計入出殺次數限制（咆哮/諸葛連弩豁免照常）；轉化殺對空城/謙遜的目標限制照常套用。
