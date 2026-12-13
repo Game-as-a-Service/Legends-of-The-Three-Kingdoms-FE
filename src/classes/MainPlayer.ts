@@ -957,72 +957,80 @@ export default class MainPlayer extends Player {
             this.closeSelectCardModal()
         }
 
+        // 順手牽羊／過河拆橋生效後（後端 AskChooseSnatchCardEvent / AskChooseDismantleCardEvent）選目標的一張牌。
+        // 錦囊已經生效，不能取消；送出失敗（例如牌已不在）就重開面板讓玩家重選。
         const handleTargetCardSelection = (
             player: Player,
+            askData: {
+                handCardCount?: number
+                equipmentCardIds?: ThreeKingdomsCardIds[]
+                delayScrollCardIds?: ThreeKingdomsCardIds[]
+            },
             effectName: 'useDismantleEffect' | 'useSnatchEffect',
             action: (
                 targetPlayerId: string,
                 cardId?: ThreeKingdomsCardIds,
                 targetCardIndex?: number,
-            ) => void,
+            ) => unknown,
         ) => {
             const actionLabel = effectName === 'useDismantleEffect' ? '拆' : '牽'
-            this.useSelectCardModal({
-                type: 'small',
-                message: `請選擇要${actionLabel}的卡`,
-                handCardCount: player.hand.size,
-                cardIds: player.equipments.filter((cardId) => cardId),
-                delayScrolls: player.delayScrolls,
-                confirmText: '選擇',
-                cancelText: '取消',
-                handleConfirm: (cardId) => {
-                    if (cardId == null || cardId === '') {
-                        console.warn(`${effectName} 沒有選擇目標牌，已中止`)
-                        return
-                    }
-
-                    const selectedCardId = String(cardId)
-                    if (selectedCardId.startsWith('handCard-')) {
-                        const targetCardIndex = Number(selectedCardId.split('-')[1])
-                        if (Number.isNaN(targetCardIndex)) {
-                            console.warn(`${effectName} 選擇的手牌 index 無效`, selectedCardId)
+            const delayScrollCardIds = askData.delayScrollCardIds ?? []
+            const openSelection = () =>
+                this.useSelectCardModal({
+                    type: 'small',
+                    message: `請選擇要${actionLabel}的卡`,
+                    handCardCount: askData.handCardCount ?? player.hand.size,
+                    cardIds:
+                        askData.equipmentCardIds ?? player.equipments.filter((cardId) => cardId),
+                    delayScrolls: player.delayScrolls.filter((scroll) =>
+                        delayScrollCardIds.includes(scroll.cardId),
+                    ),
+                    confirmText: '選擇',
+                    cancelText: '',
+                    handleConfirm: (cardId) => {
+                        if (cardId == null || cardId === '') {
+                            console.warn(`${effectName} 沒有選擇目標牌，已中止`)
                             return
                         }
-                        action(player.id, undefined, targetCardIndex)
-                    } else {
-                        action(player.id, selectedCardId as ThreeKingdomsCardIds)
-                    }
-                    finalizeReaction()
-                },
-                handleCancel: () => {
-                    console.log(`取消${actionLabel}`)
-                    finalizeReaction()
-                    this.selectedCard = null
-                },
-            })
+
+                        const selectedCardId = String(cardId)
+                        let request: unknown
+                        if (selectedCardId.startsWith('handCard-')) {
+                            const targetCardIndex = Number(selectedCardId.split('-')[1])
+                            if (Number.isNaN(targetCardIndex)) {
+                                console.warn(`${effectName} 選擇的手牌 index 無效`, selectedCardId)
+                                return
+                            }
+                            request = action(player.id, undefined, targetCardIndex)
+                        } else {
+                            request = action(player.id, selectedCardId as ThreeKingdomsCardIds)
+                        }
+                        finalizeReaction()
+                        Promise.resolve(request).catch((error) => {
+                            console.warn(`${effectName} 失敗，重新選牌`, error)
+                            this.reactionType = effectName
+                            this.reactionMode = true
+                            openSelection()
+                        })
+                    },
+                    handleCancel: () => {
+                        this.showKillBlockedReason(`${actionLabel}的效果已生效，請選擇一張牌`)
+                    },
+                })
+            openSelection()
         }
 
-        if (reactionType === 'useDismantleEffect') {
+        if (reactionType === 'useDismantleEffect' || reactionType === 'useSnatchEffect') {
             const player: Player = event.targetPlayer
-            console.log('useDismantleEffect', player)
+            console.log(reactionType, player)
             handleTargetCardSelection(
                 player,
-                'useDismantleEffect',
-                (targetPlayerId, cardId, targetCardIndex) => {
-                    this.game?.useDismantleEffect(targetPlayerId, cardId, targetCardIndex)
-                },
-            )
-            return
-        }
-        if (reactionType === 'useSnatchEffect') {
-            const player: Player = event.targetPlayer
-            console.log('useSnatchEffect', player)
-            handleTargetCardSelection(
-                player,
-                'useSnatchEffect',
-                (targetPlayerId, cardId, targetCardIndex) => {
-                    this.game?.useSnatchEffect(targetPlayerId, cardId, targetCardIndex)
-                },
+                event,
+                reactionType,
+                (targetPlayerId, cardId, targetCardIndex) =>
+                    reactionType === 'useDismantleEffect'
+                        ? this.game?.useDismantleEffect(targetPlayerId, cardId, targetCardIndex)
+                        : this.game?.useSnatchEffect(targetPlayerId, cardId, targetCardIndex),
             )
         }
     }
@@ -1145,6 +1153,30 @@ export default class MainPlayer extends Player {
                     },
                 })
                 break
+            case 'AskChooseSnatchCardEvent':
+            case 'AskChooseDismantleCardEvent': {
+                const targetPlayer = this.game?.seats.find(
+                    (player) => player.id === event.data.targetPlayerId,
+                )
+                if (!targetPlayer) {
+                    console.warn(`${event.event} 找不到目標玩家`, event.data)
+                    break
+                }
+                this.event = ''
+                this.eventData = null
+                this.askReaction(
+                    event.event === 'AskChooseSnatchCardEvent'
+                        ? 'useSnatchEffect'
+                        : 'useDismantleEffect',
+                    {
+                        targetPlayer,
+                        handCardCount: event.data.handCardCount,
+                        equipmentCardIds: event.data.equipmentCardIds,
+                        delayScrollCardIds: event.data.delayScrollCardIds,
+                    },
+                )
+                break
+            }
             case 'AskChooseMountCardEvent':
                 console.log('AskChooseMountCardEvent')
                 this.useSelectCardModal({
