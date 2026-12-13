@@ -10,6 +10,7 @@ import type {
     ThreeKingdomsCard,
     WeaponFeature,
 } from '~/src/types'
+import type { HealthStatus } from '~/src/utils/seatHealth'
 import Game from './Game'
 import { handleAskSkillEffectEvent } from '../events/askSkillEffectEvent'
 import { killLog } from '../utils/killDebug'
@@ -208,6 +209,7 @@ export default class MainPlayer extends Player {
         checkContainer.setAlpha(0)
         this.checkBtnInstance = checkContainer
         checkbtn.on('pointerdown', () => {
+            if (this.ignoreDeadInteraction('棄牌')) return
             if (this.discardMode) {
                 if (this.discardCards.length < this.discardCount) return
                 if (this.viperSpearMode) {
@@ -241,6 +243,7 @@ export default class MainPlayer extends Player {
         skipContainer.setAlpha(0)
         this.skipInstance = skipContainer
         skipbtn.on('pointerdown', () => {
+            if (this.ignoreDeadInteraction('跳過出牌')) return
             if (this.wuShengSubmission) return
             this.cancelWuShengMode()
             this.clearLongDanMode()
@@ -288,6 +291,64 @@ export default class MainPlayer extends Player {
         this.createJiJiangButton(scene)
         this.createLongDanButton(scene)
         this.createWuShengButton(scene)
+        if (this.isDead()) this.clearDeathInteractionState()
+    }
+    setHealthStatus(status: HealthStatus) {
+        const wasDead = this.isDead()
+        super.setHealthStatus(status)
+        if (!wasDead && this.isDead()) this.clearDeathInteractionState()
+    }
+    private ignoreDeadInteraction(action: string): boolean {
+        if (!this.isDead()) return false
+        killLog('warn', `死亡角色不可操作：${action}`, { playerId: this.id })
+        return true
+    }
+    private disableContainerInput(container: Phaser.GameObjects.Container) {
+        container.disableInteractive()
+        for (const object of container.list) {
+            object.disableInteractive()
+            if (object instanceof Phaser.GameObjects.Container) {
+                this.disableContainerInput(object)
+            }
+        }
+    }
+    private clearDeathInteractionState() {
+        this.pendingEventResponse = null
+        this.clearPendingEvent()
+        this.reactionType = ''
+        this.reactionMode = false
+        this.discardMode = false
+        this.discardCount = 0
+        this.discardCards = []
+        this.clearGuoSeMode()
+        this.clearLongDanMode()
+        this.cancelWuShengMode()
+        this.wuShengSubmission = null
+        this.clearViperSpearState()
+        this.clearHeavenlyDoubleHalberdMode()
+        this.clearPlayerPick()
+        this.clearConversionEquipmentOptions()
+        this.selectedConversionEquipmentId = null
+        this.selectedCard = null
+        this.closeSelectCardModal()
+        for (const container of [
+            ...Object.values(this.mainInstanceMap),
+            this.checkBtnInstance,
+            this.skipInstance,
+            this.hintInstance,
+        ]) {
+            if (!container) continue
+            container.setAlpha(0)
+            this.disableContainerInput(container)
+        }
+        for (const card of this.handCards) {
+            this.scene.tweens.killTweensOf(card.instance)
+            card.selected = false
+            card.instance.setVisible(false)
+            this.disableContainerInput(card.instance)
+        }
+        this.bindWeaponInteraction()
+        if (this.instance) this.disableContainerInput(this.instance)
     }
     test() {
         console.log('test')
@@ -354,6 +415,7 @@ export default class MainPlayer extends Player {
         }
     }
     playCardHandler = (card: Card) => {
+        if (this.ignoreDeadInteraction('選取手牌')) return
         if (this.wuShengSubmission) return
         // console.log(
         //     'playCardHandler',
@@ -646,6 +708,7 @@ export default class MainPlayer extends Player {
         // }
     }
     askDiscardCards = (discardCount: number) => {
+        if (this.ignoreDeadInteraction('要求棄牌')) return
         this.cancelWuShengMode()
         this.discardMode = true
         this.discardCount = discardCount
@@ -670,6 +733,7 @@ export default class MainPlayer extends Player {
             this.weaponActionBorder.destroy()
             this.weaponActionBorder = undefined
         }
+        if (this.isDead()) return
         const weaponInstance = this.instanceMap.weapon
         const weaponCardId = this.equipments[0]
         if (!weaponInstance || !weaponCardId) return
@@ -735,12 +799,14 @@ export default class MainPlayer extends Player {
         (this.wuShengMode && this.isWuShengAvailable() && this.isRedCardId(card.id))
 
     canUseCardAsDodge = (card: Card) => {
+        if (this.isDead()) return false
         if (card.name === '閃') return true
         if (this.isLongDanDodgeCard(card)) return true
         if (!this.isQingGuoDodgeAvailable()) return false
         return this.isBlackCard(card)
     }
     canUseCardAsKill = (card: Card) => {
+        if (this.isDead()) return false
         if (!this.isKillLikeCard(card)) return true
         if (this.event === 'AskKillEvent' || this.event === 'BorrowedSwordEvent') return true
         if (this.event === 'AskDodgeEvent' && this.canUseCardAsDodge(card)) return true
@@ -749,6 +815,7 @@ export default class MainPlayer extends Player {
     }
 
     canUseAnotherActiveKill = (excludedEquipmentId?: ThreeKingdomsCardIds | null) => {
+        if (this.isDead()) return false
         if (this.game?.gameData?.round?.showKill !== true) return true
         const weaponCardId = this.equipments[0]
         if (!weaponCardId || weaponCardId === excludedEquipmentId) return false
@@ -759,6 +826,7 @@ export default class MainPlayer extends Player {
         return this.event === 'AskKillEvent' || this.event === 'BorrowedSwordEvent'
     }
     canTriggerViperSpear = () => {
+        if (this.isDead()) return false
         const weaponCardId = this.equipments[0]
         if (!weaponCardId) return false
         const weaponCard = threeKingdomsCards[weaponCardId]
@@ -902,6 +970,7 @@ export default class MainPlayer extends Player {
         this.hintInstance?.setAlpha(0)
     }
     canTriggerHeavenlyDoubleHalberd = (card: Card) => {
+        if (this.isDead()) return false
         const weaponCardId = this.equipments[0]
         if (!weaponCardId) return false
         const weaponCard = threeKingdomsCards[weaponCardId]
@@ -947,6 +1016,7 @@ export default class MainPlayer extends Player {
         this.hintInstance?.setAlpha(0)
     }
     askReaction = (reactionType: string, event: any = {}) => {
+        if (this.ignoreDeadInteraction('回應詢問')) return
         console.log('askReaction', reactionType, event)
         this.reactionType = reactionType
         this.reactionMode = true
@@ -1035,6 +1105,7 @@ export default class MainPlayer extends Player {
         }
     }
     processEvent = (event: any) => {
+        if (this.ignoreDeadInteraction(`處理 ${event.event}`)) return
         console.log('processEvent', event)
         if (this.pendingEventResponse) {
             this.mainInstanceMap.confirmModal?.setAlpha(0)
@@ -1446,6 +1517,7 @@ export default class MainPlayer extends Player {
     }
     updatePlayerData(data: any): void {
         super.updatePlayerData(data)
+        if (this.isDead()) return
         this.bindWeaponInteraction()
         if (this.guoSeMode || this.wuShengMode) {
             if (
@@ -1677,6 +1749,7 @@ export default class MainPlayer extends Player {
         handleConfirm?: () => void
         handleCancel?: () => void
     }) => {
+        if (this.ignoreDeadInteraction('開啟確認框')) return
         const modelText: Phaser.GameObjects.Text = this.mainInstanceMap.confirmModal?.getAt(1)
         this.applyConfirmModalMessageLayout(modelText, message)
         const yesButton: Phaser.GameObjects.Text = this.mainInstanceMap.confirmModal?.getAt(2)
@@ -1710,6 +1783,7 @@ export default class MainPlayer extends Player {
         event: { event: string; data?: unknown },
         submit: (game: Game) => Promise<unknown>,
     ) => {
+        if (this.ignoreDeadInteraction('送出詢問回應')) return
         if (
             this.pendingEventResponse ||
             this.event !== event.event ||
@@ -1940,6 +2014,7 @@ export default class MainPlayer extends Player {
         message?: string
         handleConfirm?: (suit: SuitName) => void
     }) => {
+        if (this.ignoreDeadInteraction('選擇花色')) return
         const modal = this.mainInstanceMap.suitModal
         if (!modal) return
         const messageText = modal.getAt(1) as Phaser.GameObjects.Text
@@ -2052,6 +2127,7 @@ export default class MainPlayer extends Player {
         }
     }
     handleCheckClick = () => {
+        if (this.ignoreDeadInteraction('確認出牌')) return
         const cardBefore = this.selectedCard
         const blockedBefore = this.blockedReasonCount
         const eventBefore = this.event
@@ -2074,6 +2150,7 @@ export default class MainPlayer extends Player {
         }
     }
     handleCheckClickInternal = () => {
+        if (this.ignoreDeadInteraction('送出出牌')) return
         console.log('確認 按鈕被按下', this.selectedCard, this.event)
         if (this.wuShengSubmission) return
         if (this.wuShengMode) {
@@ -2314,6 +2391,7 @@ export default class MainPlayer extends Player {
         }
     }
     handleCancelClick = () => {
+        if (this.ignoreDeadInteraction('取消出牌')) return
         console.log('否 按鈕被按下')
         if (this.wuShengSubmission) return
         this.cancelWuShengMode()
@@ -2396,8 +2474,9 @@ export default class MainPlayer extends Player {
         onCancel: () => void
         maxSelections?: number
     }) => {
+        if (this.ignoreDeadInteraction('選擇玩家')) return
         this.playerPick = {
-            candidates,
+            candidates: candidates.filter((player) => !player.isDead?.()),
             selected: null,
             selectedList: [],
             maxSelections,
@@ -2416,7 +2495,7 @@ export default class MainPlayer extends Player {
     }
     handlePlayerPickClick = (player: Player) => {
         const pick = this.playerPick
-        if (!pick || player.isOutofDistance) return
+        if (!pick || this.isDead() || player.isDead?.() || player.isOutofDistance) return
         if (pick.maxSelections > 1) {
             const index = pick.selectedList.findIndex((p) => p.id === player.id)
             if (index >= 0) {
@@ -2504,7 +2583,10 @@ export default class MainPlayer extends Player {
         const label = scene.add.text(0, 0, text, { fontSize: '18px', color: '#fff' })
         label.setOrigin(0.5)
         const container = scene.add.container(x, -14, [background, label])
-        background.setInteractive({ useHandCursor: true }).on('pointerdown', onClick)
+        background.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+            if (this.ignoreDeadInteraction(`發動${text}`)) return
+            onClick()
+        })
         this.instance.add(container)
         return container
     }
@@ -3844,6 +3926,7 @@ export default class MainPlayer extends Player {
         handleConfirm?: (cardId: any) => void
         handleCancel?: () => void
     }) => {
+        if (this.ignoreDeadInteraction('開啟選牌框')) return
         // 如果有handCardCount 產生同樣數量的手牌卡片 卡片小小的可以點就行
         for (let i = 0; i < handCardCount; i++) {
             const leftBase = 300 - (handCardCount - 1) * 60
@@ -4264,6 +4347,7 @@ export default class MainPlayer extends Player {
         this.mainInstanceMap.selectCardModal?.setData('selectedCardIds', [])
     }
     handleSelectCard = (card: Card) => {
+        if (this.ignoreDeadInteraction('選牌')) return
         if (this.selectedCard == card) {
             this.selectedCard = null
             // 卡片下移

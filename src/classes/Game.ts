@@ -89,6 +89,23 @@ export default class Game {
     latestEventBatch: InteractionEvent[] = []
     // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
     settledRoles: Record<string, string> = {}
+    private assertCanAct(targetPlayerIds: string[] = []) {
+        const deadTarget = [...this.seats, this.me].find(
+            (player) => player.isDead?.() && targetPlayerIds.includes(player.id),
+        )
+        if (!this.me.isDead?.() && !deadTarget) return
+        const message = this.me.isDead?.() ? '角色已死亡，不能再操作。' : '目標已死亡，請重新選擇。'
+        killLog('warn', message, { playerId: this.me.id, targetPlayerIds })
+        throw new Error(message)
+    }
+    private removeDeadSelections() {
+        this.selectTargetPlayers = this.selectTargetPlayers.filter((player) => !player.isDead?.())
+        const pick = this.me.playerPick
+        if (!pick) return
+        pick.candidates = pick.candidates.filter((player) => !player.isDead?.())
+        if (pick.selected?.isDead?.()) pick.selected = null
+        pick.selectedList = pick.selectedList.filter((player) => !player.isDead?.())
+    }
     constructor(gameData: any, scene: BattleScene, api: any) {
         this.scene = scene
         this.api = api
@@ -137,8 +154,10 @@ export default class Game {
             player.setRoleId(resolveRoleId(seat.roleId, this.settledRoles[seat.id]))
             player.setHealthStatus(resolveHealthStatus(seat, context))
         })
+        this.removeDeadSelections()
     }
     gamePlayCardHandler = (card: Card, reactionType: string) => {
+        this.assertCanAct(this.selectTargetPlayers.map((player) => player.id))
         console.log('gamePlayCardHandler', card, reactionType)
         if (reactionType === 'AskDodgeEvent') {
             const playType = card.id ? 'inactive' : 'skip'
@@ -217,7 +236,13 @@ export default class Game {
     }
     handleClickPlayer = (player: Player) => {
         // 陣亡角色不能被選為目標
-        if (player.isDead?.()) return
+        if (this.me.isDead?.() || player.isDead?.()) {
+            killLog('warn', '死亡角色不可選取或操作', {
+                playerId: this.me.id,
+                targetPlayerId: player.id,
+            })
+            return
+        }
         const handleHeavenlyDoubleHalberdTargetSelection = () => {
             const selectedIndex = this.selectTargetPlayers.findIndex((p) => p.id === player.id)
             if (selectedIndex >= 0) {
@@ -344,6 +369,7 @@ export default class Game {
         }
     }
     skipPlayCard = () => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             targetPlayerId: '',
@@ -353,12 +379,14 @@ export default class Game {
         this.api.playCard(this.gameId, params)
     }
     finishAction = () => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
         }
         this.api.finishAction(this.gameId, params)
     }
     discardCards = (cardIds: string[]) => {
+        this.assertCanAct()
         // const params = {
         //     playerId: this.me.id,
         //     cardIds,
@@ -370,6 +398,7 @@ export default class Game {
         targetPlayerId: string,
         playType: EquipmentPlayType,
     ): Promise<unknown> => {
+        this.assertCanAct([targetPlayerId])
         const params = {
             playerId: this.me.id,
             targetPlayerId,
@@ -379,6 +408,7 @@ export default class Game {
         return this.api.useEquipmentEffect(this.gameId, params)
     }
     chooseHorseCard = (cardId: string) => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             cardId,
@@ -386,6 +416,7 @@ export default class Game {
         this.api.chooseHorseCard(this.gameId, params)
     }
     activateYinYangSwords = (choice: 'ACTIVATE' | 'SKIP'): Promise<unknown> => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             choice,
@@ -396,6 +427,7 @@ export default class Game {
         choice: 'TARGET_DISCARDS' | 'ATTACKER_DRAWS',
         cardId: string,
     ): Promise<unknown> => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             choice,
@@ -407,6 +439,7 @@ export default class Game {
         choice: 'KILL' | 'SKIP',
         killCardId: string,
     ): Promise<unknown> => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             choice,
@@ -418,6 +451,7 @@ export default class Game {
         choice: 'DISCARD_TWO' | 'SKIP',
         discardCardIds: string[],
     ): Promise<unknown> => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             choice,
@@ -426,6 +460,7 @@ export default class Game {
         return this.api.useStonePiercingAxeEffect(this.gameId, params)
     }
     useViperSpearKill = (targetPlayerId: string, discardCardIds: string[]) => {
+        this.assertCanAct([targetPlayerId])
         const params = {
             playerId: this.me.id,
             targetPlayerId,
@@ -434,6 +469,7 @@ export default class Game {
         return this.api.useViperSpearKill(this.gameId, params)
     }
     playActiveKill = (cardId: ThreeKingdomsCardIds, targetPlayerId: string) => {
+        this.assertCanAct([targetPlayerId])
         const params = {
             playerId: this.me.id,
             targetPlayerId,
@@ -458,6 +494,7 @@ export default class Game {
             })
     }
     respondToBorrowedSword = (cardId: ThreeKingdomsCardIds, targetPlayerId: string) => {
+        this.assertCanAct([targetPlayerId])
         const params = {
             playerId: this.me.id,
             targetPlayerId,
@@ -467,6 +504,7 @@ export default class Game {
         return this.api.playCard(this.gameId, params)
     }
     declineBorrowedSword = () => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             targetPlayerId: '',
@@ -476,6 +514,7 @@ export default class Game {
         return this.api.playCard(this.gameId, params)
     }
     useHeavenlyDoubleHalberdKill = (cardId: ThreeKingdomsCardIds, targetPlayerIds: string[]) => {
+        this.assertCanAct(targetPlayerIds)
         const params = {
             playerId: this.me.id,
             cardId,
@@ -484,6 +523,7 @@ export default class Game {
         return this.api.useHeavenlyDoubleHalberdKill(this.gameId, params)
     }
     useJianXiongEffect = (choice: 'ACCEPT' | 'SKIP'): Promise<unknown> => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             choice,
@@ -491,6 +531,7 @@ export default class Game {
         return this.api.useJianXiongEffect(this.gameId, params)
     }
     useHuJiaEffect = (choice: 'ACCEPT' | 'DECLINE', cardId?: string | null) => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             choice,
@@ -505,6 +546,7 @@ export default class Game {
         targetPlayerId?: string,
         targetPlayerIds?: string[],
     ) => {
+        this.assertCanAct([...(targetPlayerIds || []), ...(targetPlayerId ? [targetPlayerId] : [])])
         const params = {
             playerId: this.me.id,
             skillName,
@@ -517,6 +559,7 @@ export default class Game {
     }
     // 出過河拆橋／順手牽羊（只出牌；要拆／拿哪張牌等後端生效詢問再選）
     playTargetAreaScroll = async (targetPlayerId: string) => {
+        this.assertCanAct([targetPlayerId])
         const card = this.me.selectedCard
         if (!card) return
         const params = {
@@ -526,6 +569,7 @@ export default class Game {
             playType: 'active', //skip
         }
         await this.api.playCard(this.gameId, params)
+        this.assertCanAct([targetPlayerId])
         const player = this.seats.find((player) => player.id === targetPlayerId)
         if (player === undefined) return
         atkLine({
@@ -541,6 +585,7 @@ export default class Game {
         cardId: ThreeKingdomsCardIds | undefined,
         targetCardIndex?: number,
     ) => {
+        this.assertCanAct([targetPlayerId])
         const params = {
             currentPlayerId: this.me.id,
             targetPlayerId,
@@ -555,6 +600,7 @@ export default class Game {
         cardId: ThreeKingdomsCardIds | undefined,
         targetCardIndex?: number,
     ) => {
+        this.assertCanAct([targetPlayerId])
         const params = {
             currentPlayerId: this.me.id,
             targetPlayerId,
@@ -564,6 +610,7 @@ export default class Game {
         return this.api.useSnatchEffect(this.gameId, params)
     }
     chooseCardFromBountifulHarvest = (cardId: ThreeKingdomsCardIds) => {
+        this.assertCanAct()
         const params = {
             playerId: this.me.id,
             cardId,
@@ -583,6 +630,17 @@ export default class Game {
                 const cardInfo = threeKingdomsCards[data.cardId as ThreeKingdomsCardIds]
                 console.log(cardInfo, data.playerId, this.me.id)
                 if (cardInfo.name === '借刀殺人' && data.playerId === this.me.id) {
+                    if (
+                        this.me.isDead?.() ||
+                        this.selectTargetPlayers.length !== 2 ||
+                        this.selectTargetPlayers.some((player) => player.isDead?.())
+                    ) {
+                        killLog('warn', '借刀殺人出牌回應已失效，停止送出效果', {
+                            playerId: this.me.id,
+                            targetPlayerIds: this.selectTargetPlayers.map((player) => player.id),
+                        })
+                        return
+                    }
                     const params = {
                         currentPlayerId: this.me.id,
                         borrowedPlayerId: this.selectTargetPlayers[0].id,
@@ -953,6 +1011,7 @@ export default class Game {
                 if (player) {
                     player.setRoleId(resolveRoleId('', data.role))
                     player.setHealthStatus('DEATH')
+                    this.removeDeadSelections()
                 }
                 break
             }
@@ -1076,6 +1135,7 @@ export default class Game {
     }
     // 分派詢問與清理安全網共用同一份接收者判斷。
     isEventAskingMe = (event: InteractionEvent | null | undefined): boolean => {
+        if (this.me.isDead?.()) return false
         const data = event?.data || {}
         const meId = this.me.id
         switch (event?.event) {
@@ -1127,10 +1187,11 @@ export default class Game {
         return this.gameData.round?.activePlayer || this.gameData.round?.currentRoundPlayer
     }
     getAliveSeats = () => {
-        return [...this.seats, this.me].filter((player) => player && player.hp > 0)
+        return [...this.seats, this.me].filter((player) => player && !player.isDead?.() && player.hp > 0)
     }
     getSeatDistance = (player: Player, targetPlayer: Player) => {
-        if (player.hp <= 0 || targetPlayer.hp <= 0) return Number.POSITIVE_INFINITY
+        if (player.isDead?.() || targetPlayer.isDead?.() || player.hp <= 0 || targetPlayer.hp <= 0)
+            return Number.POSITIVE_INFINITY
         const seats = this.getAliveSeats()
         const playerIndex = seats.findIndex((seat) => seat.id === player.id)
         const targetIndex = seats.findIndex((seat) => seat.id === targetPlayer.id)

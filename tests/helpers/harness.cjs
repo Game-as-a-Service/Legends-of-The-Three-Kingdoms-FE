@@ -170,7 +170,7 @@ function makeGame() {
     const text = { setOrigin() {} }
     const container = { setPosition() {}, setAlpha() {} }
     return new Game(
-        { seats: [], me: { id: 'me', hand: { cardIds: [] } } },
+        { seats: [], me: { id: 'me', hp: 4, hand: { cardIds: [] } } },
         { add: { text: () => text, container: () => container } },
         {},
     )
