@@ -331,50 +331,143 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
     })
 }
 
-const handleYiJi: SkillEffectHandler = (mainPlayer) => {
+// 遺計（郭嘉，標準版）：每受到 1 點傷害詢問一次（受 N 點 → 依序 N 次，每次獨立）。
+// 第一段 options = ['ACCEPT', 'SKIP']：是否觀看牌堆頂兩張。
+// 第二段 options = ['DISTRIBUTE']、dataCardIds = 觀看的牌（只有郭嘉本人收到）：逐張指定接收者（可交給自己），
+// 一次送出 useSkillEffect('遺計', 'DISTRIBUTE', cardIds, undefined, targetPlayerIds)。
+const handleYiJi: SkillEffectHandler = (mainPlayer, event) => {
+    const options = event.data?.options || ['ACCEPT', 'SKIP']
+    if (options.includes('DISTRIBUTE')) {
+        handleYiJiDistribute(mainPlayer, event)
+        return
+    }
+    let responseSubmitted = false
+    const submitResponse = (choice: 'ACCEPT' | 'SKIP') => {
+        if (responseSubmitted) return
+        responseSubmitted = true
+        mainPlayer.game?.useSkillEffect('遺計', choice, [])
+        mainPlayer.event = ''
+        mainPlayer.eventData = null
+        mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
+    }
+    mainPlayer.useConfirmModal({
+        message: '是否發動遺計？觀看牌堆頂兩張牌，然後交給任意角色。',
+        confirmText: options.includes('ACCEPT') ? '發動遺計' : '確定',
+        cancelText: options.includes('SKIP') ? '跳過' : '確定',
+        handleConfirm: () => submitResponse(options.includes('ACCEPT') ? 'ACCEPT' : 'SKIP'),
+        handleCancel: () => submitResponse(options.includes('SKIP') ? 'SKIP' : 'ACCEPT'),
+    })
+}
+
+// 遺計第二段：看過的牌一定要交出去（不能取消）。剩多張 → 先選「要交給同一名角色的牌」（全選 = 全部給同一人，
+// 「全部交給自己」= 剩下的都給自己）；再選接收者（自己 / 其他存活角色）。全部分配完才一次送出。
+const handleYiJiDistribute: SkillEffectHandler = (mainPlayer, event) => {
+    const viewedCardIds = (event.data?.dataCardIds || []).filter(Boolean).map(String)
     const candidates = mainPlayer.seats.filter((player) => player.hp > 0)
+    const assignments: { cardId: string; targetId: string }[] = []
+    let remaining = [...viewedCardIds]
     let responseSubmitted = false
     const finishResponse = () => {
         mainPlayer.event = ''
         mainPlayer.eventData = null
         mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
+        mainPlayer.closeSelectCardModal()
         mainPlayer.clearPlayerPick()
     }
-    const submitResponse = (choice: 'ACCEPT' | 'GIVE' | 'SKIP', targetPlayerId?: string) => {
+    const submit = () => {
         if (responseSubmitted) return
         responseSubmitted = true
-        mainPlayer.game?.useSkillEffect('遺計', choice, [], targetPlayerId)
+        if (assignments.length === 0) {
+            // 沒收到牌 id（理論上不會發生）：交給後端以舊版語意處理（全部給自己），避免卡局
+            mainPlayer.game?.useSkillEffect('遺計', 'ACCEPT', [])
+        } else {
+            mainPlayer.game?.useSkillEffect(
+                '遺計',
+                'DISTRIBUTE',
+                assignments.map((a) => a.cardId),
+                undefined,
+                assignments.map((a) => a.targetId),
+            )
+        }
         finishResponse()
     }
-    const skip = () => submitResponse('SKIP')
-
-    mainPlayer.useConfirmModal({
-        message: '是否發動遺計？',
-        confirmText: '發動遺計',
-        cancelText: '跳過',
-        handleConfirm: () => {
-            mainPlayer.useConfirmModal({
-                message: '遺計：請選擇效果',
-                confirmText: '自己摸 2 張牌',
-                cancelText: candidates.length > 0 ? '令他人獲得 1 張牌' : '跳過',
-                handleConfirm: () => submitResponse('ACCEPT'),
-                handleCancel: () => {
-                    if (candidates.length === 0) {
-                        skip()
-                        return
-                    }
-                    mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
-                    mainPlayer.beginPlayerPick({
-                        message: '遺計：請選擇獲得 1 張牌的角色',
-                        candidates,
-                        onConfirm: (target) => submitResponse('GIVE', target.id),
-                        onCancel: skip,
-                    })
-                },
-            })
-        },
-        handleCancel: skip,
-    })
+    const cardLabel = (ids: string[]) =>
+        ids.map((id) => mainPlayer.formatCardLabel(id as ThreeKingdomsCardIds)).join('、')
+    const assign = (ids: string[], targetId: string) => {
+        ids.forEach((cardId) => assignments.push({ cardId, targetId }))
+        remaining = remaining.filter((id) => !ids.includes(id))
+        askNext()
+    }
+    const chooseRecipient = (ids: string[]) => {
+        const label = cardLabel(ids)
+        if (candidates.length === 0) {
+            assign(ids, mainPlayer.id)
+            return
+        }
+        mainPlayer.useConfirmModal({
+            message: `遺計：將 ${label} 交給誰？`,
+            confirmText: '交給自己',
+            cancelText: '交給其他角色',
+            handleConfirm: () => assign(ids, mainPlayer.id),
+            handleCancel: () => {
+                mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
+                mainPlayer.beginPlayerPick({
+                    message: `遺計：請選擇獲得 ${label} 的角色`,
+                    candidates,
+                    onConfirm: (target) => {
+                        mainPlayer.clearPlayerPick()
+                        assign(ids, target.id)
+                    },
+                    onCancel: () => {
+                        mainPlayer.clearPlayerPick()
+                        chooseRecipient(ids)
+                    },
+                })
+            },
+        })
+    }
+    const askNext = () => {
+        if (remaining.length === 0) {
+            submit()
+            return
+        }
+        if (remaining.length === 1) {
+            chooseRecipient(remaining)
+            return
+        }
+        mainPlayer.useSelectCardModal({
+            type: 'small',
+            message:
+                assignments.length === 0
+                    ? '遺計：牌堆頂的牌如下。選擇要交給同一名角色的牌（全選 = 全部給同一人）'
+                    : `遺計：還有 ${remaining.length} 張未分配，選擇要交給下一名角色的牌`,
+            cardIds: remaining as ThreeKingdomsCardIds[],
+            maxSelectionCount: remaining.length,
+            minSelectionCount: 1,
+            confirmText: '選擇',
+            cancelText: '全部交給自己',
+            handleConfirm: (selected: ThreeKingdomsCardIds | ThreeKingdomsCardIds[]) => {
+                mainPlayer.closeSelectCardModal()
+                const ids = (Array.isArray(selected) ? selected : [selected])
+                    .filter(Boolean)
+                    .map(String)
+                if (ids.length === 0) {
+                    askNext()
+                    return
+                }
+                chooseRecipient(ids)
+            },
+            handleCancel: () => {
+                mainPlayer.closeSelectCardModal()
+                assign([...remaining], mainPlayer.id)
+            },
+        })
+    }
+    if (remaining.length === 0) {
+        submit()
+        return
+    }
+    askNext()
 }
 
 // 突襲（張遼，摸牌階段）：可放棄摸牌，改為獲得至多兩名其他角色的各一張手牌
