@@ -847,6 +847,8 @@ const receiverCases = [
     ['AskDodgeEvent', 'playerId'],
     ['BorrowedSwordEvent', 'borrowedPlayerId'],
     ['BountifulHarvestEvent', 'nextChoosingPlayerId'],
+    ['AskChooseSnatchCardEvent', 'playerId'],
+    ['AskChooseDismantleCardEvent', 'playerId'],
     ['NotifyDiscardEvent', 'discardPlayerId'],
 ]
 
