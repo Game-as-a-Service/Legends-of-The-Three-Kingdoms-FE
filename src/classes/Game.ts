@@ -263,6 +263,10 @@ export default class Game {
             this.me.handlePlayerPickClick(player)
             return
         }
+        if (this.me.qiXiMode) {
+            this.me.handleQiXiTargetClick(player)
+            return
+        }
         if (this.me.guoSeMode) {
             if (
                 (!this.me.selectedCard && !this.me.selectedConversionEquipmentId) ||

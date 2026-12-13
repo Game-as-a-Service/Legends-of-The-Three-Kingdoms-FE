@@ -56,6 +56,9 @@ export default class MainPlayer extends Player {
     wuShengMode: boolean = false
     wuShengButton?: Phaser.GameObjects.Container
     wuShengSubmission: object | null = null
+    qiXiMode: boolean = false
+    qiXiButton?: Phaser.GameObjects.Container
+    qiXiSubmission: object | null = null
     playerPick: {
         candidates: Player[]
         selected: Player | null
@@ -244,6 +247,10 @@ export default class MainPlayer extends Player {
         this.skipInstance = skipContainer
         skipbtn.on('pointerdown', () => {
             if (this.ignoreDeadInteraction('跳過出牌')) return
+            if (this.qiXiMode) {
+                if (!this.qiXiSubmission) this.cancelQiXiMode()
+                return
+            }
             if (this.wuShengSubmission) return
             this.cancelWuShengMode()
             this.clearLongDanMode()
@@ -291,6 +298,7 @@ export default class MainPlayer extends Player {
         this.createJiJiangButton(scene)
         this.createLongDanButton(scene)
         this.createWuShengButton(scene)
+        this.createQiXiButton(scene)
         if (this.isDead()) this.clearDeathInteractionState()
     }
     setHealthStatus(status: HealthStatus) {
@@ -324,6 +332,8 @@ export default class MainPlayer extends Player {
         this.clearLongDanMode()
         this.cancelWuShengMode()
         this.wuShengSubmission = null
+        this.cancelQiXiMode()
+        this.qiXiSubmission = null
         this.clearViperSpearState()
         this.clearHeavenlyDoubleHalberdMode()
         this.clearPlayerPick()
@@ -470,6 +480,10 @@ export default class MainPlayer extends Player {
             if (card.name === '殺') {
                 killLog('warn', '點擊殺被忽略：不是自己的回合且無反應事件', this.getDebugSnapshot())
             }
+            return
+        }
+        if (this.qiXiMode) {
+            this.handleQiXiCardClick(card)
             return
         }
         if (this.guoSeMode && !this.event) {
@@ -710,6 +724,7 @@ export default class MainPlayer extends Player {
     askDiscardCards = (discardCount: number) => {
         if (this.ignoreDeadInteraction('要求棄牌')) return
         this.cancelWuShengMode()
+        this.cancelQiXiMode()
         this.discardMode = true
         this.discardCount = discardCount
         if (this.checkBtnInstance) {
@@ -838,6 +853,7 @@ export default class MainPlayer extends Player {
             this.discardMode ||
             this.reactionMode ||
             this.selectedCard ||
+            this.qiXiMode ||
             this.wuShengMode ||
             this.wuShengSubmission
         )
@@ -1117,6 +1133,7 @@ export default class MainPlayer extends Player {
         this.clearGuoSeMode()
         this.clearLongDanMode()
         this.cancelWuShengMode()
+        this.cancelQiXiMode()
         this.event = event.event
         this.eventData = event.data
         switch (this.event) {
@@ -1519,7 +1536,7 @@ export default class MainPlayer extends Player {
         super.updatePlayerData(data)
         if (this.isDead()) return
         this.bindWeaponInteraction()
-        if (this.guoSeMode || this.wuShengMode) {
+        if (this.guoSeMode || this.wuShengMode || this.qiXiMode) {
             if (
                 this.selectedConversionEquipmentId &&
                 !this.equipments.includes(this.selectedConversionEquipmentId)
@@ -1538,6 +1555,7 @@ export default class MainPlayer extends Player {
             }
             this.refreshConversionEquipmentOptions()
             if (this.wuShengMode) this.updateWuShengTargets()
+            if (this.qiXiMode) this.updateQiXiTargets()
         }
         if (data.hand.cardIds.join() !== this.hand.cardIds.join()) {
             // 保留相同的卡片 只處理不同的卡片
@@ -1586,6 +1604,17 @@ export default class MainPlayer extends Player {
                 this.clearConversionTargets()
             }
             this.applyWuShengMode()
+        }
+        if (this.qiXiMode) {
+            if (!this.canActivateQiXi()) {
+                this.cancelQiXiMode()
+            } else {
+                if (this.selectedCard && !this.handCards.includes(this.selectedCard)) {
+                    this.selectedCard = null
+                    this.clearConversionTargets()
+                }
+                this.applyQiXiMode()
+            }
         }
     }
     // updatePlayerData(data: any) {
@@ -1878,6 +1907,7 @@ export default class MainPlayer extends Player {
         if (
             this.selectedCard ||
             this.guoSeMode ||
+            this.qiXiMode ||
             this.longDanMode ||
             this.wuShengMode ||
             this.viperSpearMode ||
@@ -2153,6 +2183,10 @@ export default class MainPlayer extends Player {
         if (this.ignoreDeadInteraction('送出出牌')) return
         console.log('確認 按鈕被按下', this.selectedCard, this.event)
         if (this.wuShengSubmission) return
+        if (this.qiXiMode) {
+            void this.submitQiXi()
+            return
+        }
         if (this.wuShengMode) {
             this.submitWuSheng()
             return
@@ -2394,6 +2428,10 @@ export default class MainPlayer extends Player {
         if (this.ignoreDeadInteraction('取消出牌')) return
         console.log('否 按鈕被按下')
         if (this.wuShengSubmission) return
+        if (this.qiXiMode) {
+            if (!this.qiXiSubmission) this.cancelQiXiMode()
+            return
+        }
         this.cancelWuShengMode()
         if (this.playerPick) {
             this.playerPick.onCancel()
@@ -2661,6 +2699,7 @@ export default class MainPlayer extends Player {
         }
         this.refreshConversionEquipmentOptions()
         if (this.wuShengMode) this.updateWuShengTargets()
+        if (this.qiXiMode) this.updateQiXiTargets()
     }
 
     deselectConversionHandCard = () => {
@@ -2681,7 +2720,12 @@ export default class MainPlayer extends Player {
     }
 
     refreshConversionEquipmentOptions = () => {
-        if (this.wuShengMode) {
+        if (this.qiXiMode) {
+            this.showConversionEquipmentOptions(
+                (cardId) => this.isBlackCardId(cardId),
+                (cardId) => this.handleQiXiEquipmentClick(cardId),
+            )
+        } else if (this.wuShengMode) {
             this.showConversionEquipmentOptions(
                 (cardId) => this.isRedCardId(cardId),
                 (cardId) => this.handleWuShengEquipmentClick(cardId),
@@ -2727,6 +2771,7 @@ export default class MainPlayer extends Player {
         })
         this.resetOutofDistance()
         if (this.wuShengMode) this.updateWuShengTargets()
+        if (this.qiXiMode) this.updateQiXiTargets()
         this.mainInstanceMap.checkModal?.setAlpha(1)
     }
     submitGuoSe = async () => {
@@ -3380,6 +3425,214 @@ export default class MainPlayer extends Player {
             }),
         )
         finish()
+    }
+
+    isQiXiAvailable = () => {
+        return this.general?.name === '甘寧' || this.generalId === 'WU002'
+    }
+
+    isBlackCardId = (cardId?: ThreeKingdomsCardIds | null) => {
+        if (!cardId) return false
+        const suit = threeKingdomsCards[cardId]?.suit
+        return suit === 'spade' || suit === 'club'
+    }
+
+    canActivateQiXi = () => {
+        const round = this.game?.gameData.round
+        return (
+            this.isQiXiAvailable() &&
+            !this.isDead() &&
+            this.hp > 0 &&
+            !this.event &&
+            !this.reactionMode &&
+            !this.discardMode &&
+            round?.roundPhase === 'Action' &&
+            round.currentRoundPlayer === this.id &&
+            this.game?.getActivePlayer() === this.id
+        )
+    }
+
+    createQiXiButton = (scene: Phaser.Scene) => {
+        if (!this.isQiXiAvailable()) return
+        this.qiXiButton = this.createSkillButton(scene, '奇襲', 0x475569, () =>
+            this.handleQiXiButtonClick(),
+        )
+    }
+
+    handleQiXiButtonClick = () => {
+        if (this.qiXiSubmission) return
+        if (this.qiXiMode) {
+            this.cancelQiXiMode()
+            return
+        }
+        if (!this.canActivateQiXi()) {
+            this.showKillBlockedReason('奇襲只能在自己的出牌階段發動。')
+            return
+        }
+        if (
+            this.hasOpenModal() ||
+            this.viperSpearMode ||
+            this.heavenlyDoubleHalberdMode ||
+            this.guoSeMode ||
+            this.longDanMode ||
+            this.wuShengMode ||
+            this.playerPick
+        ) {
+            this.showKillBlockedReason('請先完成目前的出牌動作。')
+            return
+        }
+        if (
+            !this.handCards.some((card) => !card.played && this.isBlackCardId(card.id)) &&
+            !this.equipments.some((cardId) => this.isBlackCardId(cardId))
+        ) {
+            this.showKillBlockedReason('你沒有黑色牌（手牌或裝備區），無法發動奇襲。')
+            return
+        }
+        if (!this.seats.some((player) => this.canTargetWithQiXi(player))) {
+            this.showKillBlockedReason('奇襲：沒有其他存活且有手牌、裝備或判定牌的目標。')
+            return
+        }
+        this.deselectConversionHandCard()
+        this.clearConversionTargets()
+        this.qiXiMode = true
+        this.applyQiXiMode()
+    }
+
+    applyQiXiMode = () => {
+        this.qiXiButton?.setScale(1.1)
+        this.handCards.forEach((card) =>
+            card.instance.setAlpha(!card.played && this.isBlackCardId(card.id) ? 1 : 0.3),
+        )
+        this.refreshConversionEquipmentOptions()
+        this.updateQiXiTargets()
+        const hintText: Phaser.GameObjects.Text = this.hintInstance.getAt(0)
+        hintText?.setText('奇襲：請選擇一張黑色牌（手牌或裝備區）當過河拆橋，再選擇目標')
+        this.hintInstance?.setAlpha(1)
+        this.mainInstanceMap.checkModal?.setAlpha(1)
+    }
+
+    handleQiXiCardClick = (card: Card) => {
+        if (this.qiXiSubmission || !this.qiXiMode || !this.canActivateQiXi()) return
+        if (card.played || !this.handCards.includes(card) || !this.isBlackCardId(card.id)) return
+        this.handleConversionCardClick(card)
+    }
+
+    handleQiXiEquipmentClick = (cardId: ThreeKingdomsCardIds) => {
+        if (this.qiXiSubmission || !this.qiXiMode || !this.canActivateQiXi()) return
+        if (this.hasOpenModal()) return
+        if (!this.equipments.includes(cardId) || !this.isBlackCardId(cardId)) return
+        this.handleConversionEquipmentClick(cardId)
+    }
+
+    canTargetWithQiXi = (player: Player) => {
+        return (
+            player.id !== this.id &&
+            !player.isDead() &&
+            player.hp > 0 &&
+            (player.hand.size > 0 ||
+                player.equipments.some((cardId) => !!cardId) ||
+                player.delayScrolls.length > 0)
+        )
+    }
+
+    updateQiXiTargets = () => {
+        if (this.game) {
+            this.game.selectTargetPlayers = this.game.selectTargetPlayers.filter((player) => {
+                if (this.canTargetWithQiXi(player)) return true
+                player.setPlayerSelected(false)
+                return false
+            })
+        }
+        this.seats.forEach((player) => player.setOutOfDistance(!this.canTargetWithQiXi(player)))
+    }
+
+    handleQiXiTargetClick = (player: Player) => {
+        if (
+            this.qiXiSubmission ||
+            this.hasOpenModal() ||
+            !this.canActivateQiXi() ||
+            (!this.selectedCard && !this.selectedConversionEquipmentId) ||
+            !this.canTargetWithQiXi(player)
+        ) {
+            return
+        }
+        const wasSelected = this.game?.selectTargetPlayers.some((target) => target.id === player.id)
+        this.clearConversionTargets()
+        if (!wasSelected && this.game) {
+            player.setPlayerSelected(true, 'from')
+            this.game.selectTargetPlayers = [player]
+        }
+        this.updateQiXiTargets()
+        this.mainInstanceMap.checkModal?.setAlpha(1)
+    }
+
+    cancelQiXiMode = () => {
+        if (!this.qiXiMode) return
+        this.deselectConversionHandCard()
+        this.clearConversionTargets()
+        this.qiXiMode = false
+        this.selectedConversionEquipmentId = null
+        this.qiXiButton?.setScale(1)
+        this.clearConversionEquipmentOptions()
+        this.handCards.forEach((card) => card.instance.setAlpha(1))
+        this.mainInstanceMap.checkModal?.setAlpha(0)
+        this.hintInstance?.setAlpha(0)
+    }
+
+    submitQiXi = async () => {
+        if (this.qiXiSubmission) return
+        const game = this.game
+        const card = this.selectedCard
+        const sourceCardId = card?.id ?? this.selectedConversionEquipmentId
+        if (
+            !game ||
+            !this.qiXiMode ||
+            !this.canActivateQiXi() ||
+            !sourceCardId ||
+            !this.isBlackCardId(sourceCardId) ||
+            (card
+                ? card.played || !this.handCards.includes(card)
+                : !this.equipments.includes(sourceCardId))
+        ) {
+            this.showKillBlockedReason('奇襲：請在自己的出牌階段選擇一張有效的黑色牌。')
+            return
+        }
+        const target = game.selectTargetPlayers[0]
+        if (!target || !this.canTargetWithQiXi(target)) {
+            this.showKillBlockedReason('奇襲：請選擇其他存活且有手牌、裝備或判定牌的目標。')
+            return
+        }
+        const event = this.event
+        const eventData = this.eventData
+        const submission = {}
+        this.qiXiSubmission = submission
+        try {
+            await game.useSkillEffect('奇襲', 'DISMANTLE', [sourceCardId], target.id)
+        } catch (error: unknown) {
+            const data = isAxiosError<{ message?: string }>(error)
+                ? error.response?.data
+                : undefined
+            const message =
+                data?.message ?? (error instanceof Error ? error.message : String(error))
+            killLog('error', '奇襲 API 失敗', { message, sourceCardId, targetPlayerId: target.id })
+            if (this.event === event && this.eventData === eventData && this.qiXiMode) {
+                this.showKillBlockedReason(`奇襲發動失敗：${message}`)
+            } else {
+                this.showResponseFailureNotice(`奇襲發動失敗：${message}`)
+            }
+            return
+        } finally {
+            if (this.qiXiSubmission === submission) this.qiXiSubmission = null
+        }
+        // 無懈／拆牌詢問可能先於 HTTP 回覆抵達，保留新詢問的 UI。
+        if (this.event !== event || this.eventData !== eventData || !this.qiXiMode) return
+        atkLine({
+            endPoint: new Phaser.Math.Vector2(target.instance.x, target.instance.y),
+            scene: this.scene,
+        })
+        this.selectedCard = null
+        if (card && this.handCards.includes(card)) card.playCard()
+        this.cancelQiXiMode()
     }
 
     isWuShengAvailable = () => {
