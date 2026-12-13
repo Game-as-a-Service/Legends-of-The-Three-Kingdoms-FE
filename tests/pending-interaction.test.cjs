@@ -1334,29 +1334,11 @@ test('submitFanJian completes after a successful request without throwing', asyn
     assert.equal(finished, true)
 })
 
-test('submitRenDe completes for one or several recipients without throwing', async () => {
+test('submitRenDe completes after a successful request without throwing', async () => {
     const calls = []
     const player = makePlayer({ useSkillEffect: async (...args) => calls.push(args) })
     let finished = 0
-    const b = fakeTarget('b')
-    const c = fakeTarget('c')
-    await player.submitRenDe(
-        [
-            { cardId: 'X1', target: b },
-            { cardId: 'X2', target: b },
-        ],
-        () => finished++,
-    )
-    await player.submitRenDe(
-        [
-            { cardId: 'X1', target: b },
-            { cardId: 'X2', target: c },
-        ],
-        () => finished++,
-    )
-    assert.deepEqual(calls, [
-        ['仁德', 'ACCEPT', ['X1', 'X2'], 'b'],
-        ['仁德', 'ACCEPT', ['X1', 'X2'], undefined, ['b', 'c']],
-    ])
-    assert.equal(finished, 2)
+    await player.submitRenDe(['X1', 'X2'], fakeTarget('b'), () => finished++)
+    assert.deepEqual(calls, [['仁德', 'ACCEPT', ['X1', 'X2'], 'b']])
+    assert.equal(finished, 1)
 })
