@@ -355,20 +355,11 @@ export default class Game {
             return
         }
         if (this.me.selectedCard?.name === '借刀殺人') {
-            // 借刀殺人要依序選擇目標
+            // 借刀殺人要依序選擇目標：先選持有武器者 B，再選 B 攻擊範圍內的殺目標 C
             if (this.selectTargetPlayers.length === 0) {
-                player.setPlayerSelected(true, 'from')
-                this.selectTargetPlayers.push(player)
-                // 把此玩家攻擊範圍內的玩家設定為可選擇
-                this.seats.forEach((p) => {
-                    if (p.id !== player.id && this.canAttack(player, p)) {
-                        p.setOutOfDistance(false)
-                    }
-                })
-            } else if (this.selectTargetPlayers.length === 1) {
-                // 已有選擇攻擊玩家，選擇被攻擊玩家
-                player.setPlayerSelected(true, 'to')
-                this.selectTargetPlayers.push(player)
+                this.selectBorrowedSwordBorrowedPlayer(player)
+            } else {
+                this.selectBorrowedSwordAttackTarget(player)
             }
         }
     }
@@ -651,14 +642,11 @@ export default class Game {
                         attackTargetPlayerId: this.selectTargetPlayers[1].id,
                     }
                     this.api.useBorrowedSwordEffect(this.gameId, params)
-                    const player1 = this.seats.find(
-                        (player) => player.id === this.selectTargetPlayers[0].id,
-                    )
-                    const player2 = this.seats.find(
-                        (player) => player.id === this.selectTargetPlayers[1].id,
-                    )
-                    if (player1) player1.setPlayerSelected(false)
-                    if (player2) player2.setPlayerSelected(false)
+                    const player1 = this.findSeatPlayer(this.selectTargetPlayers[0].id)
+                    // 殺的目標可能是自己（不在 seats 裡）
+                    const player2 = this.findSeatPlayer(this.selectTargetPlayers[1].id)
+                    if (player1) player1.setPlayerSelected?.(false)
+                    if (player2) player2.setPlayerSelected?.(false)
                     this.seats.forEach((p) => {
                         p.setOutOfDistance(false)
                     })
@@ -1225,6 +1213,84 @@ export default class Game {
             }
         }
         return distance <= 1
+    }
+    // 借刀殺人的殺目標 C：存活、不是 B 本人、在 B 的攻擊範圍內。
+    // 出借刀者自己也可以（標準版 FAQ：借刀殺人的使用者可以指定自己為殺的目標）
+    getBorrowedSwordAttackTargets = (borrowedPlayer: Player): Player[] =>
+        this.getAliveSeats().filter(
+            (player) => player.id !== borrowedPlayer.id && this.canAttack(borrowedPlayer, player),
+        )
+    // 可點選為 B 的角色：存活的其他角色、裝備區有武器
+    canSelectAsBorrowedPlayer = (player: Player) =>
+        player.id !== this.me?.id && !player.isDead?.() && !!player.equipments?.[0]
+    // 真正能被借刀的 B：還要攻擊範圍內至少有一名合法的 C（否則後端也會拒絕）
+    canBeBorrowedSwordTarget = (player: Player) =>
+        this.canSelectAsBorrowedPlayer(player) &&
+        this.getBorrowedSwordAttackTargets(player).length > 0
+    // 選牌時：有武器的其他角色可點（點了才判斷有沒有可攻擊的角色）
+    markBorrowedSwordCandidates = () => {
+        this.seats.forEach((player) =>
+            player.setOutOfDistance(!this.canSelectAsBorrowedPlayer(player)),
+        )
+        return this.seats.some((player) => this.canSelectAsBorrowedPlayer(player))
+    }
+    clearBorrowedSwordSelection = () => {
+        this.selectTargetPlayers.forEach((player) => player.setPlayerSelected?.(false))
+        this.selectTargetPlayers = []
+        this.me.mainInstanceMap.confirmModal?.setAlpha(0)
+    }
+    selectBorrowedSwordBorrowedPlayer = (player: Player) => {
+        if (!this.canSelectAsBorrowedPlayer(player)) return
+        // 選了 B 就先算出 C 的候選；沒有任何人可攻擊 → 提示「無法攻擊」，不送任何請求、牌留在手上
+        if (!this.canBeBorrowedSwordTarget(player)) {
+            this.me.showKillBlockedReason(
+                `${player.general?.name || player.id} 攻擊範圍內沒有可以攻擊的角色，無法攻擊。`,
+            )
+            return
+        }
+        const attackTargets = this.getBorrowedSwordAttackTargets(player)
+        player.setPlayerSelected(true, 'from')
+        this.selectTargetPlayers = [player]
+        // 只有 B 攻擊範圍內的角色可以被選為殺的目標
+        this.seats.forEach((p) => {
+            if (p.id === player.id) return
+            p.setOutOfDistance(!attackTargets.some((target) => target.id === p.id))
+        })
+        // 自己的頭像不在座位上不能點：B 能殺到自己時另外詢問是否指定自己
+        if (attackTargets.some((target) => target.id === this.me.id)) {
+            const hasOtherTargets = attackTargets.some((target) => target.id !== this.me.id)
+            const borrowedName = player.general?.name || player.id
+            this.me.useConfirmModal({
+                message: hasOtherTargets
+                    ? `要指定自己為 ${borrowedName} 殺的目標嗎？也可以改點選其他角色。`
+                    : `${borrowedName} 攻擊範圍內只有你，要指定自己為殺的目標嗎？`,
+                confirmText: '指定自己',
+                cancelText: hasOtherTargets ? '選其他角色' : '取消',
+                handleConfirm: () => {
+                    this.me.mainInstanceMap.confirmModal?.setAlpha(0)
+                    this.selectBorrowedSwordAttackTarget(this.me)
+                },
+                handleCancel: () => {
+                    this.me.mainInstanceMap.confirmModal?.setAlpha(0)
+                    if (!hasOtherTargets) {
+                        this.clearBorrowedSwordSelection()
+                        this.markBorrowedSwordCandidates()
+                    }
+                },
+            })
+        }
+    }
+    selectBorrowedSwordAttackTarget = (player: Player) => {
+        const borrowedPlayer = this.selectTargetPlayers[0]
+        if (!borrowedPlayer || player.id === borrowedPlayer.id) return
+        if (!this.getBorrowedSwordAttackTargets(borrowedPlayer).some((p) => p.id === player.id))
+            return
+        // 直接點了其他角色：收起「指定自己」的詢問；重選殺的目標時換掉前一個
+        this.me.mainInstanceMap.confirmModal?.setAlpha(0)
+        this.selectTargetPlayers.slice(1).forEach((p) => p.setPlayerSelected?.(false))
+        player.setPlayerSelected?.(true, 'to')
+        this.selectTargetPlayers = [borrowedPlayer, player]
+        this.me.mainInstanceMap.checkModal?.setAlpha(1)
     }
     canSnatch = (player: Player, targetPlayer: Player) => {
         let distance = this.getSeatDistance(player, targetPlayer)
