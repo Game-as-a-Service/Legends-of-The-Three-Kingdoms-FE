@@ -683,16 +683,19 @@ export default class MainPlayer extends Player {
                         this.clearSelectedCardAfterTween(card)
                     },
                 })
+                this.game?.clearBorrowedSwordSelection()
                 this.resetOutofDistance()
                 return
             }
-            // 判斷是否有可以施放的對象
-            // 該玩家身上有武器
-            const targetPlayers = this.seats.filter((player) => !player.equipments[0])
-            console.log('targetPlayers', targetPlayers)
-            targetPlayers.forEach((player) => {
-                player.setOutOfDistance(true)
-            })
+            // 判斷是否有可以施放的對象：該玩家身上有武器（選了 B 之後才檢查他能不能攻擊到人）
+            this.game?.clearBorrowedSwordSelection()
+            if (!this.game?.markBorrowedSwordCandidates()) {
+                this.resetOutofDistance()
+                this.showKillBlockedReason(
+                    '借刀殺人沒有可以指定的目標：其他角色的裝備區裡都沒有武器。',
+                )
+                return
+            }
             // 卡片上移
             this.selectedCard = card
             let x = card.instance.x
