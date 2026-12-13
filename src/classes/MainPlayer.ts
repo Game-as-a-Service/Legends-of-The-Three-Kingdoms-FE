@@ -1588,6 +1588,12 @@ export default class MainPlayer extends Player {
                     this.addHandCard(data.hand.cardIds[i])
                 }
             }
+            // 選中的牌已不在手牌（例：奇襲／武聖等 HTTP 回覆前就先收到手牌更新）：
+            // 不清掉的話 arrangeCards 會直接 return，新建的手牌停在畫面外（x=1000）看不到
+            if (this.selectedCard && !this.handCards.includes(this.selectedCard)) {
+                this.selectedCard = null
+                this.clearConversionTargets()
+            }
             this.arrangeCards()
             // this.handCards.forEach((card) => {
             //     card.instance.destroy()
