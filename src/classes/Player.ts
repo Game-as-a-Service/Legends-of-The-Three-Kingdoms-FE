@@ -109,7 +109,9 @@ export default class Player {
         idText.setOrigin(0, 0.5)
         if (idText.width > 96) idText.setScale(96 / idText.width)
         const roleBadge = scene.add.rectangle(64, -82, 56, 24, 0x1f2937)
-        const roleText = scene.add.text(64, -82, roleMap[this.roleId] || '?', {
+        // Phaser 的文字框底部含下伸部（descent）留白，origin 0.5 置中整個框時字形會偏上約 1px；
+        // 往下補 1px 讓「主公／反賊／?」在 24px 高的徽章內視覺置中
+        const roleText = scene.add.text(64, -82 + 1, roleMap[this.roleId] || '?', {
             fontSize: '16px',
             color: '#fff',
         })
