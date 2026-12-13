@@ -1,4 +1,4 @@
-// 仁德：一次把多張手牌交給同一位角色。
+// 仁德：選完要交出的手牌後直接選接收者（不再有第二個選牌框），一次送出。
 // 這裡用「真正的」useSelectCardModal / closeSelectCardModal（harness 的 makePlayer 會把它們換成 stub，
 // 測不到選牌框確認鍵在 handleConfirm 之後才清空 modal 的問題），只 stub 掉 Phaser 物件。
 const { assert, test, MainPlayer, cardData } = require('./helpers/harness.cjs')
@@ -120,8 +120,8 @@ function makeRealModalPlayer(useSkillEffect) {
     return { player, target }
 }
 
-for (const count of [2, 3]) {
-    test(`仁德：${count} 張手牌全部交給同一人（真正的選牌框，第二個框全選）`, async () => {
+for (const count of [1, 2, 3]) {
+    test(`仁德：選 ${count} 張手牌後直接選人，送出一次請求`, async () => {
         const calls = []
         const { player, target } = makeRealModalPlayer(async (...args) => calls.push(args))
         const ids = handIds.slice(0, count)
@@ -129,19 +129,18 @@ for (const count of [2, 3]) {
         const yes = modal.children[2]
 
         player.handleRenDeButtonClick()
-        // 第一個框：選 count 張要交出的牌
         player.cardRects.slice(0, count).forEach((rect) => rect.click())
         same(modal.getData('selectedCardIds'), ids)
         yes.click()
 
-        // 第二個框（要交給同一位角色的牌）必須還開著，且列出剛剛選的牌
-        assert.equal(modal.alpha, 1, '第二個選牌框被第一個框的確認鍵關掉了')
-        assert.equal(modal.getData('cardInstance').length, count)
-        player.cardRects.slice(-count).forEach((rect) => rect.click())
-        same(modal.getData('selectedCardIds'), ids)
-        yes.click()
-
+        // 不再開第二個選牌框，直接進入選人
+        assert.equal(modal.alpha, 0, '不應再開第二個選牌框')
         assert.equal(player.picks.length, 1)
+        assert.equal(player.picks[0].message, `仁德：選擇接收這 ${count} 張牌的角色`)
+        same(
+            player.picks[0].candidates.map((p) => p.id),
+            ['b'],
+        )
         player.picks[0].onConfirm(target)
         await new Promise((resolve) => setImmediate(resolve))
 
@@ -149,3 +148,34 @@ for (const count of [2, 3]) {
         same(calls, [['仁德', 'ACCEPT', ids, 'b']])
     })
 }
+
+test('仁德：在選牌框按取消 → 不送出請求、不進入選人', async () => {
+    const calls = []
+    const { player } = makeRealModalPlayer(async (...args) => calls.push(args))
+    const modal = player.mainInstanceMap.selectCardModal
+
+    player.handleRenDeButtonClick()
+    player.cardRects[0].click()
+    modal.children[3].click()
+    await new Promise((resolve) => setImmediate(resolve))
+
+    assert.equal(modal.alpha, 0)
+    assert.equal(player.picks.length, 0)
+    same(calls, [])
+})
+
+test('仁德：選人時取消 → 不送出請求', async () => {
+    const calls = []
+    const { player } = makeRealModalPlayer(async (...args) => calls.push(args))
+    const modal = player.mainInstanceMap.selectCardModal
+
+    player.handleRenDeButtonClick()
+    player.cardRects.slice(0, 2).forEach((rect) => rect.click())
+    modal.children[2].click()
+    assert.equal(player.picks.length, 1)
+    player.picks[0].onCancel()
+    await new Promise((resolve) => setImmediate(resolve))
+
+    assert.equal(modal.alpha, 0)
+    same(calls, [])
+})

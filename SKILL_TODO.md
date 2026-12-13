@@ -26,7 +26,7 @@
 - [x] 結姻（孫尚香）— `MainPlayer` 的結姻按鈕（`jieYinButton`），自己出牌階段：確認 → 選 2 張手牌 → 選一名已受傷的男性角色（`getJieYinCandidates`：存活、非自己、`generalCards.json` gender = male、hp < 體力上限）→ `useSkillEffect('結姻', 'ACCEPT', cardIds, targetId)`；沒有可選目標時直接提示不能發動；每回合限一次由後端判定，失敗時顯示錯誤訊息。孫尚香 id 暫以 `WU008` 判斷（亦比對武將名稱）
 - [x] 制衡（孫權）— `MainPlayer` 的制衡按鈕（`zhiHengButton`），自己出牌階段：確認 → 選 ≥1 張手牌／裝備 → `useSkillEffect('制衡', 'ACCEPT', cardIds)`，摸等量由後端處理。選牌框標示來源、每頁 10 張，保留跨頁選擇並顯示已選／摸牌數；取消不送出，送出中防止重複發動，失敗時顯示錯誤訊息。孫權以 `WU001` 或武將名稱判斷，發動限制由後端驗證。
 
-- [x] 仁德（劉備）— `MainPlayer` 的仁德按鈕（`renDeButton`），自己出牌階段：確認 → 選 ≥1 張手牌 → 逐批分配接收者（剩多張時先選「要交給同一人的牌」，全選即全部給同一人；再 `beginPlayerPick` 點座位）→ 全部分完一次送出。全部給同一人走 `useSkillEffect('仁德', 'ACCEPT', cardIds, targetId)`；分給多人帶 `targetPlayerIds`（需後端 #310）。累積 2 張回血與每回合限一次由後端判定，失敗時顯示錯誤訊息。劉備 id 以 `SHU001` 判斷（亦比對武將名稱）
+- [x] 仁德（劉備）— `MainPlayer` 的仁德按鈕（`renDeButton`），自己出牌階段：確認 → 選 ≥1 張手牌 → `beginPlayerPick` 直接點接收者 → `useSkillEffect('仁德', 'ACCEPT', cardIds, targetId)` 一次送出。要交給多人就再次發動仁德（後端允許每回合多次發動）。累積 2 張回血與每回合限一次由後端判定，失敗時顯示錯誤訊息。劉備 id 以 `SHU001` 判斷（亦比對武將名稱）
 
 
 - [x] 遺計（郭嘉，標準版）— `skillEffectHandlers`，每受 1 點傷害問一次：第一段 `ACCEPT`（觀看牌堆頂兩張）/ `SKIP`；第二段 `options` = `['DISTRIBUTE']`、`dataCardIds` = 觀看的牌，逐張選接收者（交給自己 / `beginPlayerPick` 點其他存活角色）後送 `DISTRIBUTE` + `targetPlayerIds`
