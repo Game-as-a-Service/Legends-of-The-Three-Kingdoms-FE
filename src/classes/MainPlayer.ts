@@ -2792,12 +2792,10 @@ export default class MainPlayer extends Player {
             )
             return
         }
-        uniqueTargets.forEach((target) =>
-            atkLine({
-                endPoint: new Phaser.Math.Vector2(target.instance.x, target.instance.y),
-                scene: this.scene,
-            }),
-        )
+        atkLine({
+            endPoint: new Phaser.Math.Vector2(target.instance.x, target.instance.y),
+            scene: this.scene,
+        })
         finish()
     }
     isJieYinAvailable = () => {
@@ -3261,10 +3259,12 @@ export default class MainPlayer extends Player {
             )
             return
         }
-        atkLine({
-            endPoint: new Phaser.Math.Vector2(target.instance.x, target.instance.y),
-            scene: this.scene,
-        })
+        uniqueTargets.forEach((target) =>
+            atkLine({
+                endPoint: new Phaser.Math.Vector2(target.instance.x, target.instance.y),
+                scene: this.scene,
+            }),
+        )
         finish()
     }
 
