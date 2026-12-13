@@ -30,7 +30,8 @@ const roleText = {
     MINISTER: '忠臣',
     TRAITOR: '內奸',
 }
-const game = ref(null)
+// Phaser 實例不可深層代理，否則 PostFX 銷毀時的事件 context 會不一致。
+const game = shallowRef(null)
 const myCards = ref([
     'BHK039',
     'BH4030',
@@ -42,8 +43,8 @@ const myCards = ref([
     'SCQ064',
 ])
 const myGameData = ref({})
-const myGame = ref(null)
-const myScene = ref(null)
+const myGame = shallowRef(null)
+const myScene = shallowRef(null)
 const eventSelectedPlayer = ref('曹操')
 const eventTargetPlayer = ref('曹操')
 const eventSelectedCard = ref('閃')
