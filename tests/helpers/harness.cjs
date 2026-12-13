@@ -19,6 +19,15 @@ class PlayerStub {
     createInstance() {}
     addHandCard() {}
     arrangeCards() {}
+    setRoleId(roleId) {
+        if (roleId) this.roleId = roleId
+    }
+    setHealthStatus(status) {
+        this.healthStatus = status
+    }
+    isDead() {
+        return this.healthStatus === 'DEATH'
+    }
 }
 
 function loadModule(filename, imports = {}) {
@@ -62,6 +71,9 @@ function loadModule(filename, imports = {}) {
                         },
                         ranks: {},
                     }
+                }
+                if (specifier === '~/src/utils/seatHealth') {
+                    return loadModule('src/utils/seatHealth.ts')
                 }
                 if (specifier === '../utils/killDebug') {
                     return { killLog: (...args) => logs.push(args) }

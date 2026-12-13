@@ -1,6 +1,7 @@
 import { Player, MainPlayer, Card, BattleScene } from './index'
 import { atkLine } from '../utils/drawing'
 import { killLog } from '../utils/killDebug'
+import { resolveHealthStatus, resolveRoleId } from '~/src/utils/seatHealth'
 import type {
     ThreeKingdomsCardIds,
     GameData,
@@ -84,6 +85,8 @@ export default class Game {
     api: any
     selectTargetPlayers: Player[] = []
     latestEventBatch: InteractionEvent[] = []
+    // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
+    settledRoles: Record<string, string> = {}
     constructor(gameData: any, scene: BattleScene, api: any) {
         this.scene = scene
         this.api = api
@@ -114,6 +117,24 @@ export default class Game {
         hintContainer.setAlpha(0)
         this.hintInstance = hintContainer
         this.gameData = gameData
+        this.refreshSeatHealth([...(gameData.seats || []), gameData.me], gameData)
+    }
+    findSeatPlayer = (playerId: string): Player | undefined =>
+        this.me?.id === playerId ? this.me : this.seats.find((player) => player.id === playerId)
+    // 依座位資料（healthStatus，舊版後端則 fallback 到 hp / dyingPlayer / SettlementEvent）更新陣亡、瀕死顯示與公開身分
+    refreshSeatHealth = (seats: any[], gameData: any) => {
+        const context = {
+            dyingPlayer: gameData?.round?.dyingPlayer,
+            gamePhase: gameData?.gamePhase,
+            settledPlayerIds: Object.keys(this.settledRoles),
+        }
+        seats.forEach((seat) => {
+            if (!seat?.id) return
+            const player = this.findSeatPlayer(seat.id)
+            if (!player) return
+            player.setRoleId(resolveRoleId(seat.roleId, this.settledRoles[seat.id]))
+            player.setHealthStatus(resolveHealthStatus(seat, context))
+        })
     }
     gamePlayCardHandler = (card: Card, reactionType: string) => {
         console.log('gamePlayCardHandler', card, reactionType)
@@ -193,6 +214,8 @@ export default class Game {
         this.api.playCard(this.gameId, params)
     }
     handleClickPlayer = (player: Player) => {
+        // 陣亡角色不能被選為目標
+        if (player.isDead?.()) return
         const handleHeavenlyDoubleHalberdTargetSelection = () => {
             const selectedIndex = this.selectTargetPlayers.findIndex((p) => p.id === player.id)
             if (selectedIndex >= 0) {
@@ -936,6 +959,17 @@ export default class Game {
                     this.me.processEvent(event)
                 }
                 break
+            case 'SettlementEvent': {
+                // 陣亡結算：標陣亡並亮出身分（舊版後端座位資料不會公開死者身分）
+                if (!data?.playerId) break
+                this.settledRoles[data.playerId] = data.role || ''
+                const player = this.findSeatPlayer(data.playerId)
+                if (player) {
+                    player.setRoleId(resolveRoleId('', data.role))
+                    player.setHealthStatus('DEATH')
+                }
+                break
+            }
             case 'GameOverEvent':
                 if (this.hintInstance) {
                     const hintText: Phaser.GameObjects.Text = this.hintInstance.getAt(0)
@@ -1035,6 +1069,7 @@ export default class Game {
     updateGameData = (gameData: any) => {
         if (gameData.seats) {
             this.updatePlayerData(gameData.seats)
+            this.refreshSeatHealth(gameData.seats, gameData)
         }
         // if (gameData.round) {
         //     if (this.gameData.round?.currentRoundPlayer !== gameData.round?.currentRoundPlayer) {
