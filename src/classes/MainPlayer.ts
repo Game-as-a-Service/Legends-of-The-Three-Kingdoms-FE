@@ -4290,39 +4290,21 @@ export default class MainPlayer extends Player {
                 const card = this.mainInstanceMap.selectCardModal?.getData('selectedCard')
                 const selectedCardId =
                     this.mainInstanceMap.selectCardModal?.getData('selectedCardId')
+                const selectedCardIds =
+                    this.mainInstanceMap.selectCardModal?.getData('selectedCardIds') || []
                 if (maxSelectionCount > 1) {
-                    const selectedCardIds =
-                        this.mainInstanceMap.selectCardModal?.getData('selectedCardIds') || []
                     if (selectedCardIds.length < minSelectionCount) {
                         this.showKillBlockedReason(`請至少選擇 ${minSelectionCount} 張卡牌`)
                         return
                     }
-                    handleConfirm(selectedCardIds)
-                } else {
-                    if (!card) {
-                        this.showKillBlockedReason('請選擇一張卡牌')
-                        return
-                    }
-                    console.log(handleConfirm, 'handleConfirm')
-                    handleConfirm(selectedCardId)
+                } else if (!card) {
+                    this.showKillBlockedReason('請選擇一張卡牌')
+                    return
                 }
-                this.mainInstanceMap.selectCardModal?.setAlpha(0)
-                this.mainInstanceMap.selectCardModal?.getData('cards').forEach((c: Card) => {
-                    this.mainInstanceMap.selectCardModal?.remove(c.instance)
-                    c.instance?.destroy()
-                })
-                this.mainInstanceMap.selectCardModal?.setData('cards', [])
-                this.mainInstanceMap.selectCardModal
-                    ?.getData('cardInstance')
-                    .forEach((c: Phaser.GameObjects.Container) => {
-                        this.mainInstanceMap.selectCardModal?.remove(c)
-                        c.destroy()
-                    })
-                this.mainInstanceMap.selectCardModal?.setData('cardInstance', [])
-                this.mainInstanceMap.selectCardModal?.setData('selectedCard', null)
-                this.mainInstanceMap.selectCardModal?.setData('selectedCardId', null)
-                this.mainInstanceMap.selectCardModal?.setData('selectedCards', [])
-                this.mainInstanceMap.selectCardModal?.setData('selectedCardIds', [])
+                // 先關閉並清空選牌框、再呼叫 handleConfirm：handleConfirm 可能立刻開下一個選牌框
+                // （例：仁德選完牌後接著選「要交給同一位角色的牌」），若之後才清空會把新開的框一起關掉。
+                this.closeSelectCardModal()
+                handleConfirm(maxSelectionCount > 1 ? selectedCardIds : selectedCardId)
             })
         noButton.setInteractive().off('pointerdown').on('pointerdown', handleCancel)
         this.mainInstanceMap.selectCardModal?.setAlpha(1)
