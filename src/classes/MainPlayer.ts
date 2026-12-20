@@ -615,8 +615,12 @@ export default class MainPlayer extends Player {
             }
             if (card.name === '順手牽羊') {
                 this.seats.forEach((player) => {
+                    // 奇才：順手牽羊無距離限制，只排除自己與陣亡者
                     const isSelectable =
-                        player.id !== this.id && (this.game?.canSnatch(this, player) ?? false)
+                        player.id !== this.id &&
+                        (this.hasQiCaiSkill()
+                            ? player.hp > 0
+                            : this.game?.canSnatch(this, player) ?? false)
                     player.setOutOfDistance(!isSelectable)
                 })
                 return
@@ -821,6 +825,10 @@ export default class MainPlayer extends Player {
         )
     }
 
+    // 奇才：鎖定技，使用錦囊牌無距離限制（標準版只有順手牽羊有距離限制）
+    hasQiCaiSkill() {
+        return this.generalId === 'SHU007' || this.general?.name === '黃月英'
+    }
     isKillLikeCard = (card: Card) =>
         card.name === '殺' ||
         this.isLongDanKillCard(card) ||
