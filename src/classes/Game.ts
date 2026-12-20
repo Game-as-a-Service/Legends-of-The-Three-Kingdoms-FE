@@ -1268,7 +1268,10 @@ export default class Game {
         this.seats.forEach((player) =>
             player.setOutOfDistance(
                 isSnatch
-                    ? player.id === this.me.id || !this.canSnatch(this.me, player)
+                    ? player.id === this.me.id ||
+                          isSnatchOrContentmentImmune(player) ||
+                          // 奇才（黃月英）：順手牽羊無距離限制，只排除陣亡者
+                          (this.me.hasQiCaiSkill?.() ? player.hp <= 0 : !this.canSnatch(this.me, player))
                     : isSnatchOrContentmentImmune(player),
             ),
         )
