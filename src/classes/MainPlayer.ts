@@ -1241,7 +1241,8 @@ export default class MainPlayer extends Player {
                     message: '請選擇一張卡',
                     cardIds: event.data.assignmentCardIds,
                     confirmText: '選擇',
-                    cancelText: '取消',
+                    // 五穀豐登輪到自己時必須選一張牌（後端沒有跳過的選項），不能取消，否則遊戲會卡住。
+                    cancelText: '',
                     handleConfirm: (cardId) => {
                         console.log('選擇', cardId)
                         this.game?.chooseCardFromBountifulHarvest(cardId)
@@ -1250,10 +1251,7 @@ export default class MainPlayer extends Player {
                         this.eventData = null
                     },
                     handleCancel: () => {
-                        console.log('取消')
-                        this.reactionType = ''
-                        this.event = ''
-                        this.eventData = null
+                        this.showKillBlockedReason('五穀豐登必須選擇一張牌')
                     },
                 })
                 break
@@ -1310,7 +1308,8 @@ export default class MainPlayer extends Player {
                     message: event.message,
                     cardIds: event.data.mountCardIds,
                     confirmText: '選擇',
-                    cancelText: '取消',
+                    // 麒麟弓已發動、目標有兩匹馬：攻擊方必須選一匹棄置（後端沒有跳過的選項），不能取消。
+                    cancelText: '',
                     handleConfirm: (cardId) => {
                         console.log('選擇', cardId)
                         this.game?.chooseHorseCard(cardId)
@@ -1318,9 +1317,7 @@ export default class MainPlayer extends Player {
                         this.eventData = null
                     },
                     handleCancel: () => {
-                        console.log('取消')
-                        this.event = ''
-                        this.eventData = null
+                        this.showKillBlockedReason('麒麟弓已發動，請選擇一匹要棄置的馬')
                     },
                 })
                 break
