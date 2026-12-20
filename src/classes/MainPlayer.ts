@@ -1186,15 +1186,28 @@ export default class MainPlayer extends Player {
                 const triggerPlayer = allPlayers.find(
                     (p) => p.id === event.data.wardTriggerPlayerId,
                 )
-                const triggerName = triggerPlayer?.general?.name || event.data.wardTriggerPlayerId
                 const targetIds: string[] = event.data.targetPlayerIds || []
                 let targetName = '全體'
                 if (targetIds.length === 1) {
                     const targetPlayer = allPlayers.find((p) => p.id === targetIds[0])
                     targetName = targetPlayer?.general?.name || targetIds[0]
                 }
+                const cardName =
+                    threeKingdomsCards[event.data.wardTriggerCardId as ThreeKingdomsCardIds]
+                        ?.name || ''
+                // 延時錦囊（樂不思蜀／閃電）的判定沒有「使用者」：後端 wardTriggerPlayerId 為 null
+                let context: string
+                if (event.data.wardTriggerPlayerId) {
+                    const triggerName =
+                        triggerPlayer?.general?.name || event.data.wardTriggerPlayerId
+                    context = `${triggerName} 對 ${targetName}${
+                        cardName ? ` 使用 ${cardName}` : ''
+                    }`
+                } else {
+                    context = cardName ? `${targetName} 的 ${cardName} 判定` : targetName
+                }
                 const hintText: Phaser.GameObjects.Text = this.hintInstance.getAt(0)
-                hintText?.setText(`是否要出無懈可擊？(${triggerName}對${targetName})`)
+                hintText?.setText(`是否要出無懈可擊？（${context}）`)
                 this.hintInstance?.setAlpha(1)
                 this.mainInstanceMap.checkModal?.setAlpha(1)
                 break
