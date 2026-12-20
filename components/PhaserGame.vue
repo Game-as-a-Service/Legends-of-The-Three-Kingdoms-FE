@@ -18,6 +18,7 @@ import threeKingdomsCards from '~/assets/cards.json'
 import { atkLine } from '~/src/utils/drawing'
 import { playedCardLabel } from '~/src/utils/conversionCard'
 import { Client } from '@stomp/stompjs'
+import { useGameSound } from '~/composables/useGameSound'
 // import api from '~/src/utils/api'
 import generalCards from '~/assets/generalCards.json'
 // import BattleScene from '~/src/classes'
@@ -45,6 +46,7 @@ const myCards = ref([
 const myGameData = ref({})
 const myGame = shallowRef(null)
 const myScene = shallowRef(null)
+const { audioMuted, toggleSound } = useGameSound(myScene)
 const eventSelectedPlayer = ref('曹操')
 const eventTargetPlayer = ref('曹操')
 const eventSelectedCard = ref('閃')
@@ -684,6 +686,34 @@ onBeforeUnmount(() => {
 </script>
 <template>
     <div class="bg-black text-2xl">
+        <div class="flex justify-end border-b border-gray-700 bg-gray-900 p-2">
+            <button
+                type="button"
+                role="switch"
+                :aria-checked="!audioMuted"
+                aria-label="遊戲音效"
+                :title="audioMuted ? '點擊開啟音效' : '點擊關閉音效'"
+                class="inline-flex min-h-[44px] items-center gap-3 rounded-lg border px-4 py-2 text-base font-medium text-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2 focus:ring-offset-gray-900"
+                :class="
+                    audioMuted
+                        ? 'border-gray-600 bg-gray-800 hover:bg-gray-700'
+                        : 'border-blue-500 bg-blue-700 hover:bg-blue-800'
+                "
+                @click="toggleSound"
+            >
+                <span>音效：{{ audioMuted ? '關閉' : '開啟' }}</span>
+                <span
+                    aria-hidden="true"
+                    class="flex h-6 w-11 items-center rounded-full p-1 transition-colors"
+                    :class="audioMuted ? 'bg-gray-600' : 'bg-blue-400'"
+                >
+                    <span
+                        class="h-4 w-4 rounded-full bg-white transition-transform"
+                        :class="audioMuted ? 'translate-x-0' : 'translate-x-5'"
+                    ></span>
+                </span>
+            </button>
+        </div>
         <div v-if="!demo">
             <div v-if="playerId" class="p-2 text-white">
                 <div>您好：{{ playerId }}</div>

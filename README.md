@@ -74,6 +74,15 @@ bun run preview
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
 
+## Game sound control
+
+The “音效” switch at the top of the page is available in both the lobby and the
+game (including demo mode). Sound starts off, matching the original behavior.
+Click the switch, or focus it and press Space/Enter, to enable or disable game
+sound effects. Turning sound off immediately stops any playing effects.
+The selection is kept for the current page session, including scene replacements;
+reloading the page resets it to off.
+
 ## Pending interaction regression tests
 
 Run the focused interaction tests with Node.js 18 or newer and the installed dependencies:
