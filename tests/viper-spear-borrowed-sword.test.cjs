@@ -1,0 +1,110 @@
+const {
+    assert,
+    test,
+    makePlayer,
+    makeGame,
+    modal,
+    cardData,
+    cardIdMatching,
+} = require('./helpers/harness.cjs')
+
+// 丈八蛇矛回應借刀殺人：A 對 B（我）借刀，要 B 殺 C。
+// BorrowedSwordEvent 只帶 attackTargetPlayerId（C），後端只接受 targetPlayerId 為 C（或留空）。
+
+const VIPER_SPEAR_ID = 'ESQ025'
+const handIds = Object.keys(cardData)
+    .filter((id) => cardData[id].name === '桃')
+    .slice(0, 2)
+const redPeachId = cardIdMatching((card) => card.name === '桃' && card.suit === 'heart')
+const plain = (value) => JSON.parse(JSON.stringify(value))
+
+function makeHandCard(id) {
+    return {
+        id,
+        name: cardData[id].name,
+        played: false,
+        selected: false,
+        instance: { ...modal(), x: 1000, y: 515 },
+        discardCard() {
+            this.played = true
+        },
+    }
+}
+
+function makeViperSpearPlayer() {
+    const game = makeGame()
+    game.gameData.round = {
+        roundPhase: 'Action',
+        currentRoundPlayer: 'A',
+        activePlayer: 'me',
+        showKill: false,
+    }
+    const calls = []
+    game.api = {
+        useViperSpearKill: async (gameId, params) =>
+            calls.push(['useViperSpearKill', plain(params)]),
+        useSkillEffect: async (gameId, params) => calls.push(['useSkillEffect', plain(params)]),
+    }
+    const player = makePlayer(game)
+    game.me = player
+    player.hp = 4
+    player.hasHorseSkill = () => false
+    player.scene.tweens = { add() {} }
+    player.hintInstance = { getAt: () => ({ setText() {} }), setAlpha() {} }
+    player.arrangeCards = () => {}
+    player.equipments = [VIPER_SPEAR_ID]
+    player.handCards = handIds.map((id) => makeHandCard(id))
+    return { player, game, calls }
+}
+
+function answerWithViperSpear(player) {
+    player.handleWeaponClick()
+    assert.equal(player.viperSpearMode, true, '可以發動丈八蛇矛')
+    player.startViperSpearDiscard()
+    player.handCards.forEach((card) => player.playCardHandler(card))
+    assert.equal(player.discardCards.length, 2)
+    player.submitViperSpearKill()
+}
+
+test('丈八蛇矛回應借刀殺人：targetPlayerId 送借刀指定的攻擊目標 C，而不是自己', () => {
+    const { player, calls } = makeViperSpearPlayer()
+    player.event = 'BorrowedSwordEvent'
+    player.eventData = { borrowedPlayerId: 'me', attackTargetPlayerId: 'C' }
+    answerWithViperSpear(player)
+    assert.deepEqual(calls, [
+        ['useViperSpearKill', { playerId: 'me', targetPlayerId: 'C', discardCardIds: handIds }],
+    ])
+    assert.equal(player.event, '', '送出後清掉借刀事件')
+})
+
+test('丈八蛇矛回應南蠻入侵（AskKillEvent）行為不變', () => {
+    const { player, game, calls } = makeViperSpearPlayer()
+    game.gameData.round.activePlayer = 'A'
+    player.event = 'AskKillEvent'
+    player.eventData = {}
+    answerWithViperSpear(player)
+    assert.deepEqual(calls, [
+        ['useViperSpearKill', { playerId: 'me', targetPlayerId: 'A', discardCardIds: handIds }],
+    ])
+})
+
+test('武聖回應借刀殺人：targetPlayerId 同樣送 attackTargetPlayerId（C）', async () => {
+    const { player, game, calls } = makeViperSpearPlayer()
+    player.generalId = 'SHU002'
+    player.equipments = []
+    player.handCards = [makeHandCard(redPeachId)]
+    player.handCards[0].playCard = function () {
+        this.played = true
+    }
+    player.showConversionEquipmentOptions = () => {}
+    player.clearConversionEquipmentOptions = () => {}
+    game.gameData.round.showKill = true
+    player.event = 'BorrowedSwordEvent'
+    player.eventData = { borrowedPlayerId: 'me', attackTargetPlayerId: 'C' }
+    player.handleWuShengButtonClick()
+    player.playCardHandler(player.handCards[0])
+    await player.submitWuSheng()
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0][0], 'useSkillEffect')
+    assert.equal(calls[0][1].targetPlayerId, 'C')
+})

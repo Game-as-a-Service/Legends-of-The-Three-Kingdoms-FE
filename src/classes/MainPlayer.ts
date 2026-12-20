@@ -942,6 +942,10 @@ export default class MainPlayer extends Player {
     }
     resolveViperSpearTargetId = () => {
         if (this.viperSpearTarget) return this.viperSpearTarget.id
+        // 借刀殺人的事件只帶 attackTargetPlayerId（C），不能落回 activePlayer（後端只接受 C）
+        if (this.event === 'BorrowedSwordEvent') {
+            return this.getBorrowedSwordKillContext().targetPlayerId
+        }
         return this.eventData?.targetPlayerId || this.game?.getActivePlayer() || ''
     }
     submitViperSpearKill = () => {
