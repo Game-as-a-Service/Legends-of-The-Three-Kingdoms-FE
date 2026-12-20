@@ -260,10 +260,14 @@ export default class Game {
             this.me.updateKillTargetSelectionHint(this.selectTargetPlayers.length, 3, true)
             return true
         }
-        // 空城：選殺／決鬥目標時點到沒有手牌的諸葛亮 → 提示原因，不選取、不送請求
-        if (isKillOrDuelImmune(player) && this.isSelectingKillOrDuelTarget()) {
-            this.me.showKillBlockedReason(kongChengBlockedReason(player))
-            return
+        if (this.isSelectingKillOrDuelTarget()) {
+            if (this.me.wuShengSubmission) return
+            this.refreshKillOrDuelTargetSelection()
+            if (isKillOrDuelImmune(player)) {
+                if (this.me.removeSelectedKillOrDuelTarget(player)) return
+                this.me.showKillBlockedReason(kongChengBlockedReason(player))
+                return
+            }
         }
         if (this.me.playerPick) {
             this.me.handlePlayerPickClick(player)
@@ -1108,6 +1112,7 @@ export default class Game {
             }
             targetPlayer.updatePlayerData(player)
         })
+        this.refreshKillOrDuelTargetSelection()
     }
     updateGameData = (gameData: any) => {
         if (gameData.seats) {
@@ -1241,6 +1246,33 @@ export default class Game {
         if (card.name === '決鬥' || me.isKillLikeCard(card)) return true
         // 借刀殺人：選完 B 之後在選殺的目標 C
         return card.name === '借刀殺人' && this.selectTargetPlayers.length >= 1
+    }
+    refreshKillOrDuelTargetSelection = () => {
+        if (!this.isSelectingKillOrDuelTarget()) return
+        const me = this.me
+        const pick = me.playerPick
+        if (pick) {
+            if (pick.getCandidates) pick.candidates = pick.getCandidates()
+            this.seats.forEach((player) =>
+                player.setOutOfDistance(
+                    isKillOrDuelImmune(player) ||
+                        !pick.candidates.some((candidate) => candidate.id === player.id),
+                ),
+            )
+            return
+        }
+        const borrowedPlayer =
+            me.selectedCard?.name === '借刀殺人' ? this.selectTargetPlayers[0] : undefined
+        this.seats.forEach((player) => {
+            const selectable = borrowedPlayer
+                ? player.id !== borrowedPlayer.id && this.canAttack(borrowedPlayer, player)
+                : me.wuShengMode
+                  ? me.canAttackWithWuSheng(player)
+                  : me.selectedCard?.name === '決鬥'
+                    ? !player.isDead() && !isKillOrDuelImmune(player)
+                    : this.canAttack(me, player)
+            player.setOutOfDistance(!selectable)
+        })
     }
     // 借刀殺人的殺目標 C：存活、不是 B 本人、在 B 的攻擊範圍內。
     // 出借刀者自己也可以（標準版 FAQ：借刀殺人的使用者可以指定自己為殺的目標）

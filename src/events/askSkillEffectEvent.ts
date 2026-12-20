@@ -267,14 +267,15 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
     const attackerName =
         mainPlayer.seats.find((player) => player.id === attackerId)?.general?.name || '攻擊者'
     const handCardIds = (mainPlayer.hand.cardIds as ThreeKingdomsCardIds[]).filter(Boolean)
-    const candidates = mainPlayer.seats.filter(
-        (player) =>
-            player.hp > 0 &&
-            player.id !== attackerId &&
-            // 空城：沒有手牌的諸葛亮不能成為殺的目標，也就不能被轉移
-            !isKillOrDuelImmune(player) &&
-            (mainPlayer.game?.canSnatch(mainPlayer, player) ?? false),
-    )
+    const getCandidates = () =>
+        mainPlayer.seats.filter(
+            (player) =>
+                player.hp > 0 &&
+                player.id !== attackerId &&
+                !isKillOrDuelImmune(player) &&
+                (mainPlayer.game?.canSnatch(mainPlayer, player) ?? false),
+        )
+    const candidates = getCandidates()
     let responseSubmitted = false
     const finishResponse = () => {
         mainPlayer.event = ''
@@ -323,6 +324,7 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
                         message: '流離：請選擇殺的轉移目標',
                         candidates,
                         targetsKill: true,
+                        getCandidates,
                         onConfirm: (target) =>
                             submitResponse('ACCEPT', [String(discardCardId)], target.id),
                         onCancel: skip,

@@ -64,6 +64,9 @@ function makeSeat(id, generalName, generalId, handSize, equipments = ['', '', ''
         setOutOfDistance(value) {
             this.isOutofDistance = value
         },
+        updatePlayerData(data) {
+            this.hand = data.hand
+        },
     }
 }
 
@@ -167,6 +170,168 @@ test('空城：沒有手牌的諸葛亮不能成為決鬥的目標', () => {
 
     game.handleClickPlayer(sunQuan)
     assert.deepEqual(ids(game.selectTargetPlayers), ['SunQuan'])
+})
+
+test('空城：方天畫戟已選目標打光手牌後可取消，保留其他目標並正常出殺', () => {
+    const { game, player, calls, zhuge, huangGai } = makeState({
+        cardIds: [KILL_ID],
+        zhugeHand: 1,
+        myEquipments: [HALBERD_ID, '', '', ''],
+    })
+    const kill = player.handCards[0]
+    player.playCardHandler(kill)
+    game.handleClickPlayer(zhuge)
+    game.handleClickPlayer(huangGai)
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 0, cardIds: [] } }])
+    assert.equal(zhuge.isOutofDistance, true)
+    player.handleCheckClick()
+    assert.deepEqual(calls, [])
+    player.confirm.handleConfirm()
+    game.handleClickPlayer(zhuge)
+    assert.deepEqual(ids(game.selectTargetPlayers), ['HuangGai'])
+    assert.equal(zhuge.selected, false)
+    assert.equal(player.selectedCard, kill)
+    assert.equal(player.heavenlyDoubleHalberdMode, true)
+    player.handleCheckClick()
+    assert.equal(calls.length, 1)
+    assert.deepEqual(plain(calls[0][1].targetPlayerIds), ['HuangGai'])
+})
+
+for (const cardId of [KILL_ID, DUEL_ID]) {
+    test(`空城：${cardData[cardId].name}選牌後收到手牌可立即選取，失去手牌後仍能取消`, () => {
+        const { game, player, calls, zhuge, sunQuan } = makeState({
+            cardIds: [cardId, PEACH_ID],
+        })
+        const card = player.handCards[0]
+        player.playCardHandler(card)
+        assert.equal(zhuge.isOutofDistance, true)
+        game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+        assert.equal(zhuge.isOutofDistance, false)
+        assert.equal(sunQuan.isOutofDistance, cardId === KILL_ID)
+        game.handleClickPlayer(zhuge)
+        assert.deepEqual(ids(game.selectTargetPlayers), ['Zhuge'])
+        game.updatePlayerData([{ id: zhuge.id, hand: { size: 0, cardIds: [] } }])
+        game.handleClickPlayer(zhuge)
+        assert.deepEqual(ids(game.selectTargetPlayers), [])
+        assert.equal(player.selectedCard, card)
+        game.handleClickPlayer(zhuge)
+        assert.match(player.confirm.message, KONG_CHENG_HINT)
+        assert.deepEqual(calls, [])
+    })
+}
+
+test('空城：點擊時也重算資格，不依賴選牌時的不可選標記', () => {
+    const { game, player, zhuge } = makeState()
+    player.playCardHandler(player.handCards[0])
+    zhuge.hand.size = 1
+    game.handleClickPlayer(zhuge)
+    assert.deepEqual(ids(game.selectTargetPlayers), ['Zhuge'])
+})
+
+test('空城：丈八蛇矛目標手牌變化後可選取及取消', () => {
+    const { game, player, zhuge } = makeState({
+        cardIds: [PEACH_ID, DODGE_ID],
+        myEquipments: [VIPER_SPEAR_ID, '', '', ''],
+    })
+    player.handleWeaponClick()
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+    assert.equal(zhuge.isOutofDistance, false)
+    game.handleClickPlayer(zhuge)
+    assert.equal(player.viperSpearTarget, zhuge)
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 0, cardIds: [] } }])
+    game.handleClickPlayer(zhuge)
+    assert.equal(player.viperSpearTarget, null)
+    assert.equal(player.viperSpearMode, true)
+})
+
+test('空城：借刀殺人 C 恢復可選，取消空城 C 不會移除 B', () => {
+    const { game, player, zhuge, sunQuan } = makeState({
+        cardIds: [BORROWED_SWORD_ID, PEACH_ID],
+    })
+    sunQuan.equipments = [LONG_WEAPON_ID, '', '', '']
+    player.playCardHandler(player.handCards[0])
+    game.handleClickPlayer(sunQuan)
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+    game.handleClickPlayer(zhuge)
+    assert.deepEqual(ids(game.selectTargetPlayers), ['SunQuan', 'Zhuge'])
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 0, cardIds: [] } }])
+    game.handleClickPlayer(zhuge)
+    assert.deepEqual(ids(game.selectTargetPlayers), ['SunQuan'])
+    assert.equal(player.selectedCard.name, '借刀殺人')
+})
+
+test('空城：殺的玩家選擇流程重新取得候選，且可取消已選空城目標', () => {
+    const { game, player, zhuge } = makeState()
+    const getCandidates = () => player.seats.filter((p) => game.canAttack(player, p))
+    player.beginPlayerPick({
+        message: '激將：請選擇殺的目標',
+        candidates: getCandidates(),
+        getCandidates,
+        targetsKill: true,
+        onCancel() {},
+    })
+    assert.equal(zhuge.isOutofDistance, true)
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+    assert.equal(zhuge.isOutofDistance, false)
+    game.handleClickPlayer(zhuge)
+    assert.equal(player.playerPick.selected, zhuge)
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 0, cardIds: [] } }])
+    game.handleClickPlayer(zhuge)
+    assert.equal(player.playerPick.selected, null)
+    assert.equal(player.playerPick.targetsKill, true)
+})
+
+test('空城：激將實際流程在選取期間重新計算候選', () => {
+    const { game, player, zhuge } = makeState()
+    player.generalId = 'SHU001'
+    player.general = { name: '劉備' }
+    player.roleId = 'Monarch'
+    zhuge.general.camp = '蜀'
+    player.handleJiJiangButtonClick()
+    player.confirm.handleConfirm()
+    assert.equal(player.playerPick.targetsKill, true)
+    assert.equal(zhuge.isOutofDistance, true)
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+    game.handleClickPlayer(zhuge)
+    assert.equal(player.playerPick.selected, zhuge)
+})
+
+test('空城：武聖重新計算資格時仍排除將被消耗的來源裝備', () => {
+    const { game, player, zhuge } = makeState()
+    const offensiveHorseId = cardIdMatching((card) => card.name === '赤兔')
+    const defensiveHorseId = cardIdMatching((card) => card.name === '絕影')
+    player.wuShengMode = true
+    player.equipments = ['', '', '', offensiveHorseId]
+    player.selectedConversionEquipmentId = offensiveHorseId
+    zhuge.equipments = ['', '', defensiveHorseId, '']
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+    assert.equal(game.canAttack(player, zhuge), true)
+    assert.equal(zhuge.isOutofDistance, true)
+    game.handleClickPlayer(zhuge)
+    assert.deepEqual(ids(game.selectTargetPlayers), [])
+})
+
+test('空城：龍膽轉化的殺在手牌更新後恢復目標資格', () => {
+    const { game, player, zhuge } = makeState({ cardIds: [DODGE_ID, PEACH_ID] })
+    player.generalId = 'SHU005'
+    player.general = { name: '趙雲' }
+    player.longDanMode = true
+    player.playCardHandler(player.handCards[0])
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+    game.handleClickPlayer(zhuge)
+    assert.deepEqual(ids(game.selectTargetPlayers), ['Zhuge'])
+})
+
+test('空城：非殺的玩家選擇候選不因手牌更新被改寫', () => {
+    const { game, player, zhuge, sunQuan } = makeState()
+    player.beginPlayerPick({
+        message: '選擇玩家',
+        candidates: [sunQuan],
+        onCancel() {},
+    })
+    game.updatePlayerData([{ id: zhuge.id, hand: { size: 1, cardIds: [] } }])
+    assert.equal(zhuge.isOutofDistance, true)
+    assert.equal(sunQuan.isOutofDistance, false)
 })
 
 test('空城：龍膽把閃當殺時，諸葛亮也不能選', () => {
@@ -313,4 +478,6 @@ test('流離：轉移目標不含沒有手牌的諸葛亮', () => {
     player.selection.handleConfirm(PEACH_ID)
     assert.deepEqual(ids(player.pick.candidates), ['HuangGai'])
     assert.equal(player.pick.targetsKill, true)
+    zhuge.hand.size = 1
+    assert.deepEqual(ids(player.pick.getCandidates()), ['Zhuge', 'HuangGai'])
 })

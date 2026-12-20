@@ -83,6 +83,16 @@ sound effects. Turning sound off immediately stops any playing effects.
 The selection is kept for the current page session, including scene replacements;
 reloading the page resets it to off.
 
+## Kong Cheng target selection
+
+Zhuge Liang with no hand cards cannot be selected as a Kill or Duel target,
+including converted Kills, equipment effects, Borrowed Sword, Ji Jiang, and Liu Li.
+Target eligibility refreshes after player updates and before target clicks, so
+receiving a hand card restores selection without reselecting the played card.
+Already-selected targets can still be removed after Kong Cheng activates; other
+selected targets and the played card are preserved. Confirmation rechecks immunity
+before submitting a request.
+
 ## Pending interaction regression tests
 
 Run the focused interaction tests with Node.js 18 or newer and the installed dependencies:
