@@ -25,6 +25,9 @@ export default class BattleScene extends Phaser.Scene {
         this.sound.setMute(muted)
         if (muted) this.sound.stopAll()
     }
+    playGameStart() {
+        if (!this.audioMute) this.sound.play('gameStart')
+    }
     create() {
         this.setAudioMuted(this.audioMute)
         console.log('BattleScene created', this)

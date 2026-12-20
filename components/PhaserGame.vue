@@ -28,6 +28,7 @@ import stonePiercingAxeAudio from '~/assets/stonePiercingAxe.mp3'
 import dayuanAudio from '~/assets/dayuan.mp3'
 import yellowFlyingLightningAudio from '~/assets/yellowFlyingLightning.mp3'
 import hexMarkAudio from '~/assets/hexMark.mp3'
+import gameStartAudio from '~/assets/gameStart.mp3'
 import { Card, Game, BattleScene } from '~/src/classes'
 import threeKingdomsCards from '~/assets/cards.json'
 import { atkLine } from '~/src/utils/drawing'
@@ -259,6 +260,7 @@ onMounted(() => {
             dayuan: dayuanAudio,
             yellowFlyingLightning: yellowFlyingLightningAudio,
             hexMark: hexMarkAudio,
+            gameStart: gameStartAudio,
         }
         const config = {
             type: Phaser.AUTO,
@@ -412,6 +414,7 @@ onMounted(() => {
                     ) {
                         chooseGeneralCards.value = res.data
                     } else if (res.event === 'InitialEndEvent') {
+                        const isEnteringGame = !myGame.value
                         const findMeIndex = res.data.seats.findIndex(
                             (seat) => seat.id === playerId.value,
                         )
@@ -438,6 +441,7 @@ onMounted(() => {
                         // players.value = generalNames
                         players.value = res.data.seats
                         syncSelectedPlayersFromGameData(res.data)
+                        if (isEnteringGame) myScene.value.playGameStart()
                         // console.log(players.value, 'seats')
                         const me = seats.value.find((seat) => seat.id === playerId.value)
                         // console.log(me, 'me')

@@ -77,11 +77,17 @@ Check out the [deployment documentation](https://nuxt.com/docs/getting-started/d
 ## Game sound control
 
 The “音效” switch at the top of the page is available in both the lobby and the
-game (including demo mode). Sound starts off, matching the original behavior.
+game (including demo mode). Sound starts off when no preference has been saved.
 Click the switch, or focus it and press Space/Enter, to enable or disable game
 sound effects. Turning sound off immediately stops any playing effects.
-The selection is kept for the current page session, including scene replacements;
-reloading the page resets it to off.
+The selection is saved in localStorage under `three-kingdoms.audioMuted` and restored
+after page mount, including after reloading. Scene replacements retain the setting.
+If browser storage is unavailable, the switch still works for the current page;
+storage failures are logged as warnings.
+
+After all players choose their generals, entering the game (`InitialEndEvent`)
+plays `gameStart.mp3` once if sound is enabled. Duplicate start events do not
+replay it; enabling sound afterward does not replay it either.
 
 All six “過河拆橋” cards share the existing `dismantle` sound effect.
 Cards without a corresponding sound asset remain silent.
