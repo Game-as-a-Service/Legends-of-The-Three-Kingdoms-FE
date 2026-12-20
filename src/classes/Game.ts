@@ -405,11 +405,12 @@ export default class Game {
     }
     discardCards = (cardIds: string[]) => {
         this.assertCanAct()
-        // const params = {
-        //     playerId: this.me.id,
-        //     cardIds,
-        // }
-        this.api.discardCards(this.gameId, cardIds)
+        // 後端會檢查呼叫者是不是目前回合的玩家（舊格式只送陣列，後端無法驗證是誰）
+        const params = {
+            playerId: this.me.id,
+            cardIds,
+        }
+        this.api.discardCards(this.gameId, params)
     }
     useEquipmentEffect = (
         cardId: string,
