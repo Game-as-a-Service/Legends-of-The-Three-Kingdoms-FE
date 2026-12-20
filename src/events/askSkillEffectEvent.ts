@@ -199,57 +199,70 @@ const handleGangLie: SkillEffectHandler = (mainPlayer, event) => {
         mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
         mainPlayer.closeSelectCardModal()
     }
+    let responseSubmitted = false
     const submitResponse = (
         choice: 'ACCEPT' | 'SKIP' | 'DISCARD' | 'DAMAGE',
         cardIds: string[] = [],
     ) => {
+        if (responseSubmitted) return
+        responseSubmitted = true
         mainPlayer.game?.useSkillEffect('剛烈', choice, cardIds)
         finishResponse()
     }
 
-    const isSecondStage =
-        Array.isArray(event.data?.dataCardIds) && event.data.dataCardIds.length > 0
+    // 第二段（問傷害來源）：dataCardIds 為空、options = ['DISCARD', 'DAMAGE']，dataPlayerId = 夏侯惇。
+    // 不能用 dataCardIds 判斷段數，否則來源只看到「是否發動剛烈」，按什麼都會被後端當成受傷。
+    const options = event.data?.options || []
+    const isSecondStage = options.includes('DISCARD') || options.includes('DAMAGE')
     if (isSecondStage) {
+        const xiaHouId = event.data?.dataPlayerId
+        const xiaHouName =
+            mainPlayer.seats.find((player) => player.id === xiaHouId)?.general?.name || '夏侯惇'
         const handCardIds = (mainPlayer.hand.cardIds as string[]).filter(Boolean)
-        const chooseDamageOnly = handCardIds.length < 2
+        const canDiscard = options.includes('DISCARD') && handCardIds.length >= 2
 
-        if (chooseDamageOnly) {
+        if (!canDiscard) {
             mainPlayer.useConfirmModal({
-                message: '判定結果非紅心，請選擇受 1 點傷害。',
+                message: `${xiaHouName} 發動剛烈：你的手牌不足兩張，只能受到 1 點傷害。`,
                 confirmText: '受 1 點傷害',
-                cancelText: '取消',
+                cancelText: '受 1 點傷害',
                 handleConfirm: () => submitResponse('DAMAGE', []),
                 handleCancel: () => submitResponse('DAMAGE', []),
             })
             return
         }
 
-        mainPlayer.useConfirmModal({
-            message: '判定結果非紅心，請選擇：棄兩張手牌，或受到你造成的 1 點傷害。',
-            confirmText: '棄兩張手牌',
-            cancelText: '受 1 點傷害',
-            handleConfirm: () => {
-                mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
-                mainPlayer.useSelectCardModal({
-                    type: 'small',
-                    message: '選擇兩張手牌棄置',
-                    cardIds: handCardIds as any,
-                    confirmText: '棄置',
-                    cancelText: '取消',
-                    maxSelectionCount: 2,
-                    handleConfirm: (selectedCardIds) => {
-                        const cardIdList = Array.isArray(selectedCardIds)
-                            ? selectedCardIds.filter(Boolean)
-                            : []
-                        submitResponse('DISCARD', cardIdList)
-                    },
-                    handleCancel: () => {
-                        submitResponse('DAMAGE', [])
-                    },
-                })
-            },
-            handleCancel: () => submitResponse('DAMAGE', []),
-        })
+        const askChoice = () =>
+            mainPlayer.useConfirmModal({
+                message: `${xiaHouName} 發動剛烈：棄兩張手牌，或受到 1 點傷害。`,
+                confirmText: '棄兩張手牌',
+                cancelText: '受 1 點傷害',
+                handleConfirm: () => {
+                    mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
+                    mainPlayer.useSelectCardModal({
+                        type: 'small',
+                        message: '剛烈：選擇兩張手牌棄置',
+                        cardIds: handCardIds as any,
+                        confirmText: '棄置',
+                        cancelText: '返回',
+                        maxSelectionCount: 2,
+                        minSelectionCount: 2,
+                        handleConfirm: (selectedCardIds) => {
+                            const cardIdList = Array.isArray(selectedCardIds)
+                                ? selectedCardIds.filter(Boolean)
+                                : []
+                            if (cardIdList.length !== 2) return
+                            submitResponse('DISCARD', cardIdList)
+                        },
+                        handleCancel: () => {
+                            mainPlayer.closeSelectCardModal()
+                            askChoice()
+                        },
+                    })
+                },
+                handleCancel: () => submitResponse('DAMAGE', []),
+            })
+        askChoice()
         return
     }
 
