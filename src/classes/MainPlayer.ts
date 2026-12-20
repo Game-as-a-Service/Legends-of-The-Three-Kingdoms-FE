@@ -858,10 +858,15 @@ export default class MainPlayer extends Player {
     canUseAnotherActiveKill = (excludedEquipmentId?: ThreeKingdomsCardIds | null) => {
         if (this.isDead()) return false
         if (this.game?.gameData?.round?.showKill !== true) return true
+        if (this.hasPaoXiaoSkill()) return true
         const weaponCardId = this.equipments[0]
         if (!weaponCardId || weaponCardId === excludedEquipmentId) return false
         const weaponCard = threeKingdomsCards[weaponCardId]
         return weaponCard?.name === '諸葛連弩'
+    }
+    // 咆哮（張飛）：鎖定技，出牌階段使用殺無次數限制
+    hasPaoXiaoSkill() {
+        return this.general?.name === '張飛' || this.generalId === 'SHU003'
     }
     isKillResponseEvent = () => {
         return this.event === 'AskKillEvent' || this.event === 'BorrowedSwordEvent'
