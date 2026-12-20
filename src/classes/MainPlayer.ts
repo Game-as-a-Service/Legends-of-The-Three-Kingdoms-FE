@@ -14,6 +14,7 @@ import type { HealthStatus } from '~/src/utils/seatHealth'
 import Game from './Game'
 import { handleAskSkillEffectEvent } from '../events/askSkillEffectEvent'
 import { killLog } from '../utils/killDebug'
+import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
 import { isAxiosError } from 'axios'
 
 const threeKingdomsCards: { [key in ThreeKingdomsCardIds]: ThreeKingdomsCard } =
@@ -68,6 +69,9 @@ export default class MainPlayer extends Player {
         onConfirm: (player: Player) => void
         onConfirmMany?: (players: Player[]) => void
         onCancel: () => void
+        // 選的是殺的目標（激將、流離）：空城的諸葛亮點了要提示原因
+        targetsKill?: boolean
+        getCandidates?: () => Player[]
     } | null = null
     weaponActionBorder?: Phaser.GameObjects.Graphics
     weaponHitArea?: Phaser.GameObjects.Rectangle
@@ -604,6 +608,11 @@ export default class MainPlayer extends Player {
             ) {
                 this.mainInstanceMap.checkModal?.setAlpha(1)
             }
+            if (card.name === '決鬥') {
+                // 空城：沒有手牌的諸葛亮不能成為決鬥的目標
+                this.seats.forEach((player) => player.setOutOfDistance(isKillOrDuelImmune(player)))
+                return
+            }
             if (card.name === '順手牽羊') {
                 this.seats.forEach((player) => {
                     const isSelectable =
@@ -623,7 +632,8 @@ export default class MainPlayer extends Player {
             }
             const alivePlayers = this.seats.filter((player) => player.hp > 0)
             this.seats.forEach((player) => {
-                if (player.hp <= 0) {
+                // 空城：沒有手牌的諸葛亮不能成為殺的目標
+                if (player.hp <= 0 || isKillOrDuelImmune(player)) {
                     player.setOutOfDistance(true)
                     return
                 }
@@ -2201,10 +2211,60 @@ export default class MainPlayer extends Player {
             killLog('error', '確定 被點擊但沒有任何動作(靜默失敗)', snapshot)
         }
     }
+    // 目前已選、將成為殺或決鬥目標的角色（借刀殺人只算殺的目標 C，不算 B）
+    getSelectedKillOrDuelTargets = (): Player[] => {
+        if (!this.game?.isSelectingKillOrDuelTarget?.()) return []
+        if (this.playerPick) {
+            return this.playerPick.selected
+                ? [this.playerPick.selected]
+                : [...this.playerPick.selectedList]
+        }
+        if (this.viperSpearMode) return this.viperSpearTarget ? [this.viperSpearTarget] : []
+        const targets = this.game.selectTargetPlayers || []
+        return this.selectedCard?.name === '借刀殺人' ? targets.slice(1) : [...targets]
+    }
+    removeSelectedKillOrDuelTarget = (player: Player): boolean => {
+        const game = this.game
+        if (
+            !game ||
+            !this.getSelectedKillOrDuelTargets().some((target) => target.id === player.id)
+        )
+            return false
+        player.setPlayerSelected(false)
+        if (this.playerPick) {
+            if (this.playerPick.selected?.id === player.id) this.playerPick.selected = null
+            this.playerPick.selectedList = this.playerPick.selectedList.filter(
+                (target) => target.id !== player.id,
+            )
+        } else if (this.viperSpearMode) {
+            this.viperSpearTarget = null
+        } else {
+            game.selectTargetPlayers = game.selectTargetPlayers.filter(
+                (target) => target.id !== player.id,
+            )
+            if (
+                this.heavenlyDoubleHalberdMode ||
+                (this.selectedCard && this.isKillLikeCard(this.selectedCard))
+            ) {
+                this.updateKillTargetSelectionHint(
+                    game.selectTargetPlayers.length,
+                    this.heavenlyDoubleHalberdMode ? 3 : 1,
+                    this.heavenlyDoubleHalberdMode,
+                )
+            }
+        }
+        return true
+    }
     handleCheckClickInternal = () => {
         if (this.ignoreDeadInteraction('送出出牌')) return
         console.log('確認 按鈕被按下', this.selectedCard, this.event)
         if (this.wuShengSubmission) return
+        // 選目標後諸葛亮才打光手牌（空城生效）：不送出，提示改選其他目標
+        const kongChengTarget = this.getSelectedKillOrDuelTargets().find(isKillOrDuelImmune)
+        if (kongChengTarget) {
+            this.showKillBlockedReason(kongChengBlockedReason(kongChengTarget))
+            return
+        }
         if (this.qiXiMode) {
             void this.submitQiXi()
             return
@@ -2526,6 +2586,8 @@ export default class MainPlayer extends Player {
         onConfirmMany,
         onCancel,
         maxSelections = 1,
+        targetsKill = false,
+        getCandidates,
     }: {
         message: string
         candidates: Player[]
@@ -2533,20 +2595,28 @@ export default class MainPlayer extends Player {
         onConfirmMany?: (players: Player[]) => void
         onCancel: () => void
         maxSelections?: number
+        targetsKill?: boolean
+        getCandidates?: () => Player[]
     }) => {
         if (this.ignoreDeadInteraction('選擇玩家')) return
         this.playerPick = {
-            candidates: candidates.filter((player) => !player.isDead?.()),
+            candidates: (getCandidates ? getCandidates() : candidates).filter(
+                (player) => !player.isDead?.(),
+            ),
             selected: null,
             selectedList: [],
             maxSelections,
             onConfirm,
             onConfirmMany,
             onCancel,
+            targetsKill,
+            getCandidates,
         }
         this.seats.forEach((player) => {
             player.setPlayerSelected(false)
-            player.setOutOfDistance(!candidates.some((candidate) => candidate.id === player.id))
+            player.setOutOfDistance(
+                !this.playerPick?.candidates.some((candidate) => candidate.id === player.id),
+            )
         })
         const hintText: Phaser.GameObjects.Text = this.hintInstance.getAt(0)
         hintText?.setText(message)
@@ -3248,9 +3318,11 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
         }
-        const candidates = this.seats.filter(
-            (player) => player.hp > 0 && (this.game?.canAttack(this, player) ?? false),
-        )
+        const getCandidates = () =>
+            this.seats.filter(
+                (player) => player.hp > 0 && (this.game?.canAttack(this, player) ?? false),
+            )
+        const candidates = getCandidates()
         if (candidates.length === 0) {
             this.showKillBlockedReason('攻擊範圍內沒有可以出殺的目標，無法發動激將。')
             return
@@ -3264,6 +3336,8 @@ export default class MainPlayer extends Player {
                 this.beginPlayerPick({
                     message: '激將：請選擇殺的目標',
                     candidates,
+                    targetsKill: true,
+                    getCandidates,
                     onConfirm: (target) => this.submitJiJiangActiveKill(target),
                     onCancel: () => this.clearPlayerPick(),
                 })

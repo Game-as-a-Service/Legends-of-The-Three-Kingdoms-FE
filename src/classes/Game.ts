@@ -2,6 +2,7 @@ import { Player, MainPlayer, Card, BattleScene } from './index'
 import { atkLine } from '../utils/drawing'
 import { killLog } from '../utils/killDebug'
 import { resolveHealthStatus, resolveRoleId } from '~/src/utils/seatHealth'
+import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
 import type {
     ThreeKingdomsCardIds,
     GameData,
@@ -258,6 +259,15 @@ export default class Game {
             this.selectTargetPlayers.push(player)
             this.me.updateKillTargetSelectionHint(this.selectTargetPlayers.length, 3, true)
             return true
+        }
+        if (this.isSelectingKillOrDuelTarget()) {
+            if (this.me.wuShengSubmission) return
+            this.refreshKillOrDuelTargetSelection()
+            if (isKillOrDuelImmune(player)) {
+                if (this.me.removeSelectedKillOrDuelTarget(player)) return
+                this.me.showKillBlockedReason(kongChengBlockedReason(player))
+                return
+            }
         }
         if (this.me.playerPick) {
             this.me.handlePlayerPickClick(player)
@@ -1102,6 +1112,7 @@ export default class Game {
             }
             targetPlayer.updatePlayerData(player)
         })
+        this.refreshKillOrDuelTargetSelection()
     }
     updateGameData = (gameData: any) => {
         if (gameData.seats) {
@@ -1191,7 +1202,15 @@ export default class Game {
         const seatDistance = Math.abs(playerIndex - targetIndex)
         return Math.min(seatDistance, seats.length - seatDistance)
     }
+    // 能否對 targetPlayer 出殺：在攻擊範圍內，且不受空城保護（所有出殺選目標都走這裡）
     canAttack = (
+        player: Player,
+        targetPlayer: Player,
+        excludedEquipmentId?: ThreeKingdomsCardIds | null,
+    ) =>
+        !isKillOrDuelImmune(targetPlayer) &&
+        this.isInAttackRange(player, targetPlayer, excludedEquipmentId)
+    isInAttackRange = (
         player: Player,
         targetPlayer: Player,
         excludedEquipmentId?: ThreeKingdomsCardIds | null,
@@ -1213,6 +1232,47 @@ export default class Game {
             }
         }
         return distance <= 1
+    }
+    // 目前是否正在選「殺」或「決鬥」的目標（空城的諸葛亮在這些情境不能被選）
+    isSelectingKillOrDuelTarget = () => {
+        const me = this.me
+        if (!me) return false
+        if (me.playerPick) return !!me.playerPick.targetsKill
+        if (me.qiXiMode || me.guoSeMode) return false
+        if (me.event) return false
+        if (me.wuShengMode || me.viperSpearMode || me.heavenlyDoubleHalberdMode) return true
+        const card = me.selectedCard
+        if (!card) return false
+        if (card.name === '決鬥' || me.isKillLikeCard(card)) return true
+        // 借刀殺人：選完 B 之後在選殺的目標 C
+        return card.name === '借刀殺人' && this.selectTargetPlayers.length >= 1
+    }
+    refreshKillOrDuelTargetSelection = () => {
+        if (!this.isSelectingKillOrDuelTarget()) return
+        const me = this.me
+        const pick = me.playerPick
+        if (pick) {
+            if (pick.getCandidates) pick.candidates = pick.getCandidates()
+            this.seats.forEach((player) =>
+                player.setOutOfDistance(
+                    isKillOrDuelImmune(player) ||
+                        !pick.candidates.some((candidate) => candidate.id === player.id),
+                ),
+            )
+            return
+        }
+        const borrowedPlayer =
+            me.selectedCard?.name === '借刀殺人' ? this.selectTargetPlayers[0] : undefined
+        this.seats.forEach((player) => {
+            const selectable = borrowedPlayer
+                ? player.id !== borrowedPlayer.id && this.canAttack(borrowedPlayer, player)
+                : me.wuShengMode
+                  ? me.canAttackWithWuSheng(player)
+                  : me.selectedCard?.name === '決鬥'
+                    ? !player.isDead() && !isKillOrDuelImmune(player)
+                    : this.canAttack(me, player)
+            player.setOutOfDistance(!selectable)
+        })
     }
     // 借刀殺人的殺目標 C：存活、不是 B 本人、在 B 的攻擊範圍內。
     // 出借刀者自己也可以（標準版 FAQ：借刀殺人的使用者可以指定自己為殺的目標）
@@ -1243,8 +1303,14 @@ export default class Game {
         if (!this.canSelectAsBorrowedPlayer(player)) return
         // 選了 B 就先算出 C 的候選；沒有任何人可攻擊 → 提示「無法攻擊」，不送任何請求、牌留在手上
         if (!this.canBeBorrowedSwordTarget(player)) {
+            // 範圍內只有空城的諸葛亮時一併說明原因
+            const kongChengInRange = this.getAliveSeats().find(
+                (p) =>
+                    p.id !== player.id && isKillOrDuelImmune(p) && this.isInAttackRange(player, p),
+            )
             this.me.showKillBlockedReason(
-                `${player.general?.name || player.id} 攻擊範圍內沒有可以攻擊的角色，無法攻擊。`,
+                `${player.general?.name || player.id} 攻擊範圍內沒有可以攻擊的角色，無法攻擊。` +
+                    (kongChengInRange ? kongChengBlockedReason(kongChengInRange) : ''),
             )
             return
         }

@@ -75,6 +75,9 @@ function loadModule(filename, imports = {}) {
                 if (specifier === '~/src/utils/seatHealth') {
                     return loadModule('src/utils/seatHealth.ts')
                 }
+                if (specifier === '~/src/utils/kongCheng') {
+                    return loadModule('src/utils/kongCheng.ts')
+                }
                 if (specifier === '../utils/killDebug') {
                     return { killLog: (...args) => logs.push(args) }
                 }

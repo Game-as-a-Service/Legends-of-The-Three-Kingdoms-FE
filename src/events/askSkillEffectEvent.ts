@@ -1,5 +1,6 @@
 import type MainPlayer from '../classes/MainPlayer'
 import type { ThreeKingdomsCardIds } from '../types'
+import { isKillOrDuelImmune } from '~/src/utils/kongCheng'
 
 export interface AskSkillEffectEvent {
     event: 'AskSkillEffectEvent'
@@ -266,12 +267,15 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
     const attackerName =
         mainPlayer.seats.find((player) => player.id === attackerId)?.general?.name || '攻擊者'
     const handCardIds = (mainPlayer.hand.cardIds as ThreeKingdomsCardIds[]).filter(Boolean)
-    const candidates = mainPlayer.seats.filter(
-        (player) =>
-            player.hp > 0 &&
-            player.id !== attackerId &&
-            (mainPlayer.game?.canSnatch(mainPlayer, player) ?? false),
-    )
+    const getCandidates = () =>
+        mainPlayer.seats.filter(
+            (player) =>
+                player.hp > 0 &&
+                player.id !== attackerId &&
+                !isKillOrDuelImmune(player) &&
+                (mainPlayer.game?.canSnatch(mainPlayer, player) ?? false),
+        )
+    const candidates = getCandidates()
     let responseSubmitted = false
     const finishResponse = () => {
         mainPlayer.event = ''
@@ -319,6 +323,8 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
                     mainPlayer.beginPlayerPick({
                         message: '流離：請選擇殺的轉移目標',
                         candidates,
+                        targetsKill: true,
+                        getCandidates,
                         onConfirm: (target) =>
                             submitResponse('ACCEPT', [String(discardCardId)], target.id),
                         onCancel: skip,
