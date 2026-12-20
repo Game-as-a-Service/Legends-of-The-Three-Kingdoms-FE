@@ -1,5 +1,6 @@
 import type MainPlayer from '../classes/MainPlayer'
 import type { ThreeKingdomsCardIds } from '../types'
+import { isKillOrDuelImmune } from '~/src/utils/kongCheng'
 
 export interface AskSkillEffectEvent {
     event: 'AskSkillEffectEvent'
@@ -270,6 +271,8 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
         (player) =>
             player.hp > 0 &&
             player.id !== attackerId &&
+            // 空城：沒有手牌的諸葛亮不能成為殺的目標，也就不能被轉移
+            !isKillOrDuelImmune(player) &&
             (mainPlayer.game?.canSnatch(mainPlayer, player) ?? false),
     )
     let responseSubmitted = false
@@ -319,6 +322,7 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
                     mainPlayer.beginPlayerPick({
                         message: '流離：請選擇殺的轉移目標',
                         candidates,
+                        targetsKill: true,
                         onConfirm: (target) =>
                             submitResponse('ACCEPT', [String(discardCardId)], target.id),
                         onCancel: skip,
