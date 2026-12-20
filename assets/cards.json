@@ -5,7 +5,7 @@
         "rank": 1,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "duel"
     },
     "ES2002": {
         "id": "ES2002",
@@ -13,7 +13,7 @@
         "rank": 2,
         "suit": "spade",
         "type": "equipment",
-        "audio": ""
+        "audio": "yinYangSwords"
     },
     "SS3003": {
         "id": "SS3003",
@@ -21,7 +21,7 @@
         "rank": 3,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "dismantle"
     },
     "SS4004": {
         "id": "SS4004",
@@ -29,7 +29,7 @@
         "rank": 4,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "dismantle"
     },
     "ES5005": {
         "id": "ES5005",
@@ -37,7 +37,7 @@
         "rank": 5,
         "suit": "spade",
         "type": "equipment",
-        "audio": ""
+        "audio": "greenDragonCrescentBlade"
     },
     "SS6006": {
         "id": "SS6006",
@@ -45,7 +45,7 @@
         "rank": 6,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "contentment"
     },
     "SS7007": {
         "id": "SS7007",
@@ -85,7 +85,7 @@
         "rank": 11,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "ward"
     },
     "SSQ012": {
         "id": "SSQ012",
@@ -93,7 +93,7 @@
         "rank": 12,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "dismantle"
     },
     "SSK013": {
         "id": "SSK013",
@@ -109,7 +109,7 @@
         "rank": 1,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "lightning"
     },
     "ES2015": {
         "id": "ES2015",
@@ -125,7 +125,7 @@
         "rank": 3,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "snatch"
     },
     "SS4017": {
         "id": "SS4017",
@@ -133,7 +133,7 @@
         "rank": 4,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "snatch"
     },
     "ES5018": {
         "id": "ES5018",
@@ -189,7 +189,7 @@
         "rank": 11,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "snatch"
     },
     "ESQ025": {
         "id": "ESQ025",
@@ -197,7 +197,7 @@
         "rank": 12,
         "suit": "spade",
         "type": "equipment",
-        "audio": ""
+        "audio": "serpentSpear"
     },
     "ESK026": {
         "id": "ESK026",
@@ -205,7 +205,7 @@
         "rank": 13,
         "suit": "spade",
         "type": "equipment",
-        "audio": ""
+        "audio": "dayuan"
     },
     "SHA027": {
         "id": "SHA027",
@@ -213,7 +213,7 @@
         "rank": 1,
         "suit": "heart",
         "type": "scroll",
-        "audio": ""
+        "audio": "peachGardenOath"
     },
     "BH2028": {
         "id": "BH2028",
@@ -333,7 +333,7 @@
         "rank": 3,
         "suit": "heart",
         "type": "scroll",
-        "audio": ""
+        "audio": "bountifulHarvest"
     },
     "SH4043": {
         "id": "SH4043",
@@ -341,7 +341,7 @@
         "rank": 4,
         "suit": "heart",
         "type": "scroll",
-        "audio": ""
+        "audio": "bountifulHarvest"
     },
     "EH5044": {
         "id": "EH5044",
@@ -357,7 +357,7 @@
         "rank": 6,
         "suit": "spade",
         "type": "scroll",
-        "audio": ""
+        "audio": "contentment"
     },
     "SH7046": {
         "id": "SH7046",
@@ -413,7 +413,7 @@
         "rank": 13,
         "suit": "heart",
         "type": "equipment",
-        "audio": ""
+        "audio": "yellowFlyingLightning"
     },
     "SCA053": {
         "id": "SCA053",
@@ -421,7 +421,7 @@
         "rank": 1,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "duel"
     },
     "BC2054": {
         "id": "BC2054",
@@ -509,7 +509,7 @@
         "rank": 12,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "borrowedSword"
     },
     "SCK065": {
         "id": "SCK065",
@@ -517,7 +517,7 @@
         "rank": 13,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "borrowedSword"
     },
     "ECA066": {
         "id": "ECA066",
@@ -541,7 +541,7 @@
         "rank": 3,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "dismantle"
     },
     "SC4069": {
         "id": "SC4069",
@@ -549,7 +549,7 @@
         "rank": 4,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "dismantle"
     },
     "EC5070": {
         "id": "EC5070",
@@ -557,7 +557,7 @@
         "rank": 5,
         "suit": "club",
         "type": "equipment",
-        "audio": ""
+        "audio": "hexMark"
     },
     "SC6071": {
         "id": "SC6071",
@@ -565,7 +565,7 @@
         "rank": 6,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "contentment"
     },
     "SC7072": {
         "id": "SC7072",
@@ -613,7 +613,7 @@
         "rank": 12,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "ward"
     },
     "SCK078": {
         "id": "SCK078",
@@ -621,7 +621,7 @@
         "rank": 13,
         "suit": "club",
         "type": "scroll",
-        "audio": ""
+        "audio": "ward"
     },
     "SDA079": {
         "id": "SDA079",
@@ -629,7 +629,7 @@
         "rank": 1,
         "suit": "diamond",
         "type": "scroll",
-        "audio": ""
+        "audio": "duel"
     },
     "BD2080": {
         "id": "BD2080",
@@ -645,7 +645,7 @@
         "rank": 3,
         "suit": "diamond",
         "type": "scroll",
-        "audio": ""
+        "audio": "snatch"
     },
     "SD4082": {
         "id": "SD4082",
@@ -653,7 +653,7 @@
         "rank": 4,
         "suit": "diamond",
         "type": "scroll",
-        "audio": ""
+        "audio": "snatch"
     },
     "ED5083": {
         "id": "ED5083",
@@ -661,7 +661,7 @@
         "rank": 5,
         "suit": "diamond",
         "type": "equipment",
-        "audio": ""
+        "audio": "stonePiercingAxe"
     },
     "BD6084": {
         "id": "BD6084",

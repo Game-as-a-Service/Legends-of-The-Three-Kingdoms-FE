@@ -83,6 +83,31 @@ sound effects. Turning sound off immediately stops any playing effects.
 The selection is kept for the current page session, including scene replacements;
 reloading the page resets it to off.
 
+All six “過河拆橋” cards share the existing `dismantle` sound effect.
+Cards without a corresponding sound asset remain silent.
+
+Sound assets use English camelCase filenames matching the card `audio` key:
+
+| Card | Sound file |
+| --- | --- |
+| 決鬥 | `duel.mp3` |
+| 雌雄雙股劍 | `yinYangSwords.mp3` |
+| 青龍偃月刀 | `greenDragonCrescentBlade.mp3` |
+| 樂不思蜀 | `contentment.mp3` |
+| 無懈可擊 | `ward.mp3` |
+| 閃電 | `lightning.mp3` |
+| 順手牽羊 | `snatch.mp3` |
+| 丈八蛇矛 | `serpentSpear.mp3` |
+| 桃園結義 | `peachGardenOath.mp3` |
+| 五穀豐登 | `bountifulHarvest.mp3` |
+| 借刀殺人 | `borrowedSword.mp3` |
+| 貫石斧 | `stonePiercingAxe.mp3` |
+| 大宛 | `dayuan.mp3` |
+| 爪黃飛電 | `yellowFlyingLightning.mp3` |
+| 的盧 | `hexMark.mp3` |
+
+All copies of these cards are mapped to their corresponding sound.
+
 ## Kong Cheng target selection
 
 Zhuge Liang with no hand cards cannot be selected as a Kill or Duel target,

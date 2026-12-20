@@ -13,6 +13,21 @@ import chuKoNuAudio from '~/assets/chuKoNu.mp3'
 import eightDiagramFormationAudio from '~/assets/eightDiagramFormation.mp3'
 import redHareAudio from '~/assets/redHare.mp3'
 import shadowrunnerAudio from '~/assets/shadowrunner.mp3'
+import duelAudio from '~/assets/duel.mp3'
+import yinYangSwordsAudio from '~/assets/yinYangSwords.mp3'
+import greenDragonCrescentBladeAudio from '~/assets/greenDragonCrescentBlade.mp3'
+import contentmentAudio from '~/assets/contentment.mp3'
+import wardAudio from '~/assets/ward.mp3'
+import lightningAudio from '~/assets/lightning.mp3'
+import snatchAudio from '~/assets/snatch.mp3'
+import serpentSpearAudio from '~/assets/serpentSpear.mp3'
+import peachGardenOathAudio from '~/assets/peachGardenOath.mp3'
+import bountifulHarvestAudio from '~/assets/bountifulHarvest.mp3'
+import borrowedSwordAudio from '~/assets/borrowedSword.mp3'
+import stonePiercingAxeAudio from '~/assets/stonePiercingAxe.mp3'
+import dayuanAudio from '~/assets/dayuan.mp3'
+import yellowFlyingLightningAudio from '~/assets/yellowFlyingLightning.mp3'
+import hexMarkAudio from '~/assets/hexMark.mp3'
 import { Card, Game, BattleScene } from '~/src/classes'
 import threeKingdomsCards from '~/assets/cards.json'
 import { atkLine } from '~/src/utils/drawing'
@@ -229,6 +244,21 @@ onMounted(() => {
             eightDiagramFormation: eightDiagramFormationAudio,
             shadowrunner: shadowrunnerAudio,
             redHare: redHareAudio,
+            duel: duelAudio,
+            yinYangSwords: yinYangSwordsAudio,
+            greenDragonCrescentBlade: greenDragonCrescentBladeAudio,
+            contentment: contentmentAudio,
+            ward: wardAudio,
+            lightning: lightningAudio,
+            snatch: snatchAudio,
+            serpentSpear: serpentSpearAudio,
+            peachGardenOath: peachGardenOathAudio,
+            bountifulHarvest: bountifulHarvestAudio,
+            borrowedSword: borrowedSwordAudio,
+            stonePiercingAxe: stonePiercingAxeAudio,
+            dayuan: dayuanAudio,
+            yellowFlyingLightning: yellowFlyingLightningAudio,
+            hexMark: hexMarkAudio,
         }
         const config = {
             type: Phaser.AUTO,
