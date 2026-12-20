@@ -15,6 +15,7 @@ import Game from './Game'
 import { handleAskSkillEffectEvent } from '../events/askSkillEffectEvent'
 import { killLog } from '../utils/killDebug'
 import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
+import { isSnatchOrContentmentImmune, qianXunBlockedReason } from '~/src/utils/qianXun'
 import { isAxiosError } from 'axios'
 
 const threeKingdomsCards: { [key in ThreeKingdomsCardIds]: ThreeKingdomsCard } =
@@ -611,6 +612,10 @@ export default class MainPlayer extends Player {
             if (card.name === '決鬥') {
                 // 空城：沒有手牌的諸葛亮不能成為決鬥的目標
                 this.seats.forEach((player) => player.setOutOfDistance(isKillOrDuelImmune(player)))
+                return
+            }
+            if (card.name === '樂不思蜀') {
+                this.game?.refreshSnatchOrContentmentTargetSelection()
                 return
             }
             if (card.name === '順手牽羊') {
@@ -2432,6 +2437,14 @@ export default class MainPlayer extends Player {
             }
             // 第二次確認：出牌
             const targetPlayer = this.game?.selectTargetPlayers[0]
+            if (
+                this.selectedCard.name === '樂不思蜀' &&
+                targetPlayer &&
+                isSnatchOrContentmentImmune(targetPlayer)
+            ) {
+                this.showKillBlockedReason(qianXunBlockedReason(targetPlayer))
+                return
+            }
             if (targetPlayer) {
                 atkLine({
                     endPoint: new Phaser.Math.Vector2(
@@ -2792,6 +2805,7 @@ export default class MainPlayer extends Player {
         if (this.selectedConversionEquipmentId === cardId) {
             this.selectedConversionEquipmentId = null
             this.mainInstanceMap.checkModal?.setAlpha(0)
+            this.resetOutofDistance()
         } else {
             this.selectedConversionEquipmentId = cardId
             this.resetOutofDistance()
@@ -2800,6 +2814,7 @@ export default class MainPlayer extends Player {
         this.refreshConversionEquipmentOptions()
         if (this.wuShengMode) this.updateWuShengTargets()
         if (this.qiXiMode) this.updateQiXiTargets()
+        if (this.guoSeMode) this.game?.refreshSnatchOrContentmentTargetSelection()
     }
 
     deselectConversionHandCard = () => {
@@ -2872,6 +2887,7 @@ export default class MainPlayer extends Player {
         this.resetOutofDistance()
         if (this.wuShengMode) this.updateWuShengTargets()
         if (this.qiXiMode) this.updateQiXiTargets()
+        if (this.guoSeMode) this.game?.refreshSnatchOrContentmentTargetSelection()
         this.mainInstanceMap.checkModal?.setAlpha(1)
     }
     submitGuoSe = async () => {
@@ -2883,6 +2899,10 @@ export default class MainPlayer extends Player {
         if (!targetPlayer) {
             this.showKillBlockedReason('國色：請先選擇樂不思蜀的目標。')
             this.mainInstanceMap.checkModal?.setAlpha(0)
+            return
+        }
+        if (isSnatchOrContentmentImmune(targetPlayer)) {
+            this.showKillBlockedReason(qianXunBlockedReason(targetPlayer))
             return
         }
         try {

@@ -118,6 +118,13 @@ Already-selected targets can still be removed after Kong Cheng activates; other
 selected targets and the played card are preserved. Confirmation rechecks immunity
 before submitting a request.
 
+## Qian Xun target selection
+
+Lu Xun cannot be selected as a Snatch or Contentment target. His seat is dimmed
+when selecting targets for either card, including Contentment converted through
+Guo Se from hand cards or equipment. Target clicks and submission recheck Qian Xun;
+other cards such as Dismantle and Duel remain unaffected.
+
 ## Pending interaction regression tests
 
 Run the focused interaction tests with Node.js 18 or newer and the installed dependencies:

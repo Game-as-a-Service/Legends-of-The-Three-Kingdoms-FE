@@ -3,6 +3,7 @@ import { atkLine } from '../utils/drawing'
 import { killLog } from '../utils/killDebug'
 import { resolveHealthStatus, resolveRoleId } from '~/src/utils/seatHealth'
 import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
+import { isSnatchOrContentmentImmune, qianXunBlockedReason } from '~/src/utils/qianXun'
 import type {
     ThreeKingdomsCardIds,
     GameData,
@@ -215,6 +216,11 @@ export default class Game {
             return
         }
         if (card.name === '決鬥' || card.name === '樂不思蜀') {
+            const targetPlayer = this.selectTargetPlayers[0]
+            if (card.name === '樂不思蜀' && isSnatchOrContentmentImmune(targetPlayer)) {
+                this.me.showKillBlockedReason(qianXunBlockedReason(targetPlayer))
+                return
+            }
             const params = {
                 playerId: this.me.id,
                 targetPlayerId: this.selectTargetPlayers[0].id,
@@ -266,6 +272,13 @@ export default class Game {
             if (isKillOrDuelImmune(player)) {
                 if (this.me.removeSelectedKillOrDuelTarget(player)) return
                 this.me.showKillBlockedReason(kongChengBlockedReason(player))
+                return
+            }
+        }
+        if (this.isSelectingSnatchOrContentmentTarget()) {
+            this.refreshSnatchOrContentmentTargetSelection()
+            if (isSnatchOrContentmentImmune(player)) {
+                this.me.showKillBlockedReason(qianXunBlockedReason(player))
                 return
             }
         }
@@ -567,6 +580,15 @@ export default class Game {
         this.assertCanAct([targetPlayerId])
         const card = this.me.selectedCard
         if (!card) return
+        const targetPlayer = this.findSeatPlayer(targetPlayerId)
+        if (
+            card.name === '順手牽羊' &&
+            targetPlayer &&
+            isSnatchOrContentmentImmune(targetPlayer)
+        ) {
+            this.me.showKillBlockedReason(qianXunBlockedReason(targetPlayer))
+            return
+        }
         const params = {
             playerId: this.me.id,
             targetPlayerId,
@@ -1113,6 +1135,7 @@ export default class Game {
             targetPlayer.updatePlayerData(player)
         })
         this.refreshKillOrDuelTargetSelection()
+        this.refreshSnatchOrContentmentTargetSelection()
     }
     updateGameData = (gameData: any) => {
         if (gameData.seats) {
@@ -1232,6 +1255,23 @@ export default class Game {
             }
         }
         return distance <= 1
+    }
+    isSelectingSnatchOrContentmentTarget = () => {
+        const me = this.me
+        if (!me || me.event || me.playerPick || me.qiXiMode || me.wuShengMode) return false
+        if (me.guoSeMode) return !!(me.selectedCard || me.selectedConversionEquipmentId)
+        return me.selectedCard?.name === '順手牽羊' || me.selectedCard?.name === '樂不思蜀'
+    }
+    refreshSnatchOrContentmentTargetSelection = () => {
+        if (!this.isSelectingSnatchOrContentmentTarget()) return
+        const isSnatch = !this.me.guoSeMode && this.me.selectedCard?.name === '順手牽羊'
+        this.seats.forEach((player) =>
+            player.setOutOfDistance(
+                isSnatch
+                    ? player.id === this.me.id || !this.canSnatch(this.me, player)
+                    : isSnatchOrContentmentImmune(player),
+            ),
+        )
     }
     // 目前是否正在選「殺」或「決鬥」的目標（空城的諸葛亮在這些情境不能被選）
     isSelectingKillOrDuelTarget = () => {
@@ -1359,6 +1399,7 @@ export default class Game {
         this.me.mainInstanceMap.checkModal?.setAlpha(1)
     }
     canSnatch = (player: Player, targetPlayer: Player) => {
+        if (isSnatchOrContentmentImmune(targetPlayer)) return false
         let distance = this.getSeatDistance(player, targetPlayer)
         if (!Number.isFinite(distance)) return false
         if (targetPlayer.equipments[2]) distance += 1
