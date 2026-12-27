@@ -17,7 +17,7 @@ class DisplayObject extends EventEmitter {
     }
     setOrigin() { return this }
     setSize() { return this }
-    setDepth() { return this }
+    setDepth(depth) { this.depth = depth; return this }
     setInteractive() { return this }
     fillStyle() { return this }
     fillRect() { return this }
@@ -191,4 +191,31 @@ test('multi-select preserves highlights across pages, enforces the limit, and re
     expectHighlight(reopened, false)
     assert.equal(popup.getData('selectedCardId'), null)
     player.closeSelectCardModal()
+})
+
+test('牌很多時選牌框仍全部排在框內，不重疊，每張都點得到', () => {
+    const allIds = Object.keys(require('../assets/cards.json'))
+    for (const count of [1, 5, 6, 8, 13, 20]) {
+        for (const kind of ['cards', 'hidden']) {
+            const { player, popup } = fixture()
+            player.useSelectCardModal(
+                kind === 'cards'
+                    ? { type: 'small', cardIds: allIds.slice(0, count) }
+                    : { type: 'small', handCardCount: count },
+            )
+            const spots = popup.getData('cardInstance').map((item) => item.children[0])
+            assert.equal(spots.length, count)
+            for (const { x, y } of spots) {
+                assert.ok(x >= 10 && x <= 590, `${kind} ${count} 張：x=${x} 超出選牌框`)
+                assert.ok(y >= 110 && y <= 300, `${kind} ${count} 張：y=${y} 超出選牌框`)
+            }
+            assert.equal(new Set(spots.map(({ x, y }) => `${x},${y}`)).size, count)
+        }
+    }
+})
+
+test('選牌框裡按錯時跳出的提示蓋在選牌框上面，才按得到「知道了」', () => {
+    const { player, popup } = fixture()
+    player.createConfirmModal(player.scene)
+    assert.ok(player.mainInstanceMap.confirmModal.depth > popup.depth)
 })

@@ -4214,7 +4214,8 @@ export default class MainPlayer extends Player {
             noButton,
         ])
         popupContainer.setSize(600, 400)
-        popupContainer.setDepth(1000)
+        // 比確認視窗低一層：在選牌框裡按錯時，提示要蓋在上面，才看得到、按得到「知道了」
+        popupContainer.setDepth(999)
         popupContainer.setAlpha(0)
         popupContainer.setData('selectedCard', null)
         popupContainer.setData('cards', [])
@@ -4280,15 +4281,18 @@ export default class MainPlayer extends Player {
         }
         // 如果有handCardCount 產生同樣數量的手牌卡片 卡片小小的可以點就行
         for (let i = 0; i < handCardCount; i++) {
-            const leftBase = 300 - (handCardCount - 1) * 60
-            const r = this.scene.add.rectangle(leftBase + i * 120, 120, 100, 40, 0xffffff)
-            const t = this.scene.add.text(leftBase + i * 120, 120, `手牌${i + 1}`, {
+            // 選牌框寬 600：超過 5 張就縮小間距與卡片，否則兩側的牌會跑出畫面點不到
+            const step = Math.min(120, 600 / handCardCount)
+            const width = Math.min(100, step - 6)
+            const x = 300 + (i - (handCardCount - 1) / 2) * step
+            const r = this.scene.add.rectangle(x, 120, width, 40, 0xffffff)
+            const t = this.scene.add.text(x, 120, width < 64 ? `${i + 1}` : `手牌${i + 1}`, {
                 fontSize: '20px',
                 color: '#000',
             })
             t.setOrigin(0.5)
             const container = this.scene.add.container(0, 0, [r, t])
-            container.setSize(100, 40)
+            container.setSize(width, 40)
             r.setInteractive().on('pointerdown', () => {
                 console.log('選擇手牌', i)
                 selectSingleCard(container, `handCard-${i}`)
@@ -4296,13 +4300,25 @@ export default class MainPlayer extends Player {
             this.mainInstanceMap.selectCardModal?.add(container)
             this.mainInstanceMap.selectCardModal?.getData('cardInstance').push(container)
         }
+        // 小卡一列最多 5 張（選牌框寬 600），多的往下排，全部留在框內
+        const smallCardPosition = (index: number) => {
+            const rows = Math.ceil(cardIds.length / 5)
+            const row = Math.floor(index / 5)
+            const inRow = row < rows - 1 ? 5 : cardIds.length - row * 5
+            const gap = rows > 1 ? Math.min(46, 138 / (rows - 1)) : 0
+            const top = Math.max(155, 200 - ((rows - 1) * gap) / 2)
+            return {
+                x: 300 + ((index % 5) - (inRow - 1) / 2) * 120,
+                y: (rows > 1 ? top : 200) + row * gap,
+            }
+        }
         let updateCardPage: (() => void) | undefined
         if (type === 'small') {
             const pageCards: Phaser.GameObjects.Container[] = []
             for (let i = 0; i < cardIds.length; i++) {
-                const leftBase = 300 - (cardIds.length - 1) * 60
-                const x = paginateCards ? 60 + (i % 5) * 120 : leftBase + i * 120
-                const y = paginateCards ? 190 + Math.floor((i % 10) / 5) * 60 : 200
+                const { x, y } = paginateCards
+                    ? { x: 60 + (i % 5) * 120, y: 190 + Math.floor((i % 10) / 5) * 60 }
+                    : smallCardPosition(i)
                 const r = this.scene.add.rectangle(x, y, 100, 40, 0xffffff)
                 const label = cardLabel(cardIds[i])
                 const t = this.scene.add.text(x, y, label, {
