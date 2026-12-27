@@ -4027,6 +4027,14 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason(`你沒有${needCardName}，無法發動龍膽。`)
             return
         }
+        if (!isReactive) {
+            if (!this.canUseAnotherActiveKill()) {
+                this.showKillBlockedReason('不能出殺：本回合已經出過殺，不能再用龍膽出殺。')
+                return
+            }
+            // 先選好的牌要放下再重選，不然會跳過距離和出殺次數的檢查
+            this.cancelActiveOperation()
+        }
         this.longDanMode = true
         this.applyLongDanMode()
     }
