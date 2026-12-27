@@ -1,4 +1,5 @@
 import type { Audios } from '~/src/types'
+import threeKingdomsCards from '~/assets/cards.json'
 export default class BattleScene extends Phaser.Scene {
     audioMute: boolean
     audios?: Audios
@@ -27,6 +28,14 @@ export default class BattleScene extends Phaser.Scene {
     }
     playGameStart() {
         if (!this.audioMute) this.sound.play('gameStart')
+    }
+    playCardEffect(effectName: string) {
+        const card = Object.values(threeKingdomsCards).find((card) => card.name === effectName)
+        if (!card) {
+            console.warn('Unknown card effect sound', effectName)
+            return
+        }
+        if (!this.audioMute && card.audio) this.sound.play(card.audio)
     }
     create() {
         this.setAudioMuted(this.audioMute)

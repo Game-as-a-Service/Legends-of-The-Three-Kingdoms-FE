@@ -4,6 +4,7 @@ import { killLog } from '../utils/killDebug'
 import { resolveHealthStatus, resolveRoleId } from '~/src/utils/seatHealth'
 import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
 import { isSnatchOrContentmentImmune, qianXunBlockedReason } from '~/src/utils/qianXun'
+import { playedCardEffectName } from '~/src/utils/conversionCard'
 import type {
     ThreeKingdomsCardIds,
     GameData,
@@ -645,7 +646,7 @@ export default class Game {
         }
         this.api.chooseCardFromBountifulHarvest(this.gameId, params)
     }
-    async eventHandler(event: any) {
+    async eventHandler(event: any, events: InteractionEvent[] = []) {
         console.log(event)
         const data = event.data
         switch (event.event) {
@@ -697,7 +698,14 @@ export default class Game {
                     y: player.instance.y,
                     scene: this.scene,
                 })
-                playCard.playCard()
+                playCard.playCard({
+                    effectName: playedCardEffectName(
+                        events,
+                        data.playerId,
+                        data.cardId,
+                        cardInfo.name,
+                    ),
+                })
                 if (data.targetPlayerId === '') {
                     return
                 }

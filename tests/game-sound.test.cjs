@@ -1,4 +1,4 @@
-const { assert, fs, path, test, vm, root, loadModule } = require('./helpers/harness.cjs')
+const { assert, fs, path, test, vm, root, loadModule, makePlayer, makeGame, cardData, cardIdMatching } = require('./helpers/harness.cjs')
 const ts = require('typescript')
 const { ref, watch, shallowRef, effectScope } = require('vue')
 const { parse, compileTemplate } = require('@vue/compiler-sfc')
@@ -15,7 +15,12 @@ vm.runInNewContext(
             module: ts.ModuleKind.CommonJS,
         },
     }).outputText,
-    { exports: sceneExports, Phaser: { Scene: class {} }, console: { log() {} } },
+    {
+        exports: sceneExports,
+        Phaser: { Scene: class {} },
+        console: { log() {}, warn() {} },
+        require: () => ({ default: cardData }),
+    },
 )
 const BattleScene = sceneExports.default
 
@@ -274,6 +279,205 @@ test('card playback respects the scene mute flag without affecting animations', 
     assert.equal(plays, 1)
     assert.equal(animations, 3)
     assert.equal(clearedHints, 3)
+})
+
+const Card = loadModule('src/classes/Card.ts').default
+const { playedCardEffectName } = loadModule('src/utils/conversionCard.ts')
+const killId = cardIdMatching((card) => card.name === '殺' && card.suit === 'spade')
+const dodgeId = cardIdMatching((card) => card.name === '閃')
+const peachId = cardIdMatching((card) => card.name === '桃' && card.suit === 'heart')
+
+function soundCard(scene, id) {
+    const card = Object.create(Card.prototype)
+    Object.assign(card, {
+        id, name: cardData[id].name, scene, played: false,
+        instance: { setAlpha() {}, destroy() {} },
+        audio: { play() { scene.sound.play(cardData[id].audio) } },
+        arrangeCards() {},
+        clearTooltip() {},
+    })
+    scene.tweens = { add() {} }
+    return card
+}
+
+function soundPlayer(scene, id) {
+    const game = makeGame()
+    game.useSkillEffect = async () => {}
+    const player = makePlayer(game)
+    game.me = player
+    player.scene = scene
+    player.hp = 4
+    player.hintInstance = { setAlpha() {}, getAt: () => ({ setText() {} }) }
+    const card = soundCard(scene, id)
+    player.handCards = [card]
+    player.selectedCard = card
+    player.gamePlayCardHandler = () => {}
+    return { player, game, card }
+}
+
+test('converted card sound replaces source audio, preserves animation and obeys mute', () => {
+    const scene = makeScene()
+    const card = soundCard(scene, killId)
+    let animations = 0
+    scene.tweens.add = () => { animations++ }
+    card.playCard({ effectName: '閃' })
+    assert.deepEqual(scene.sound.playedKeys, [])
+    scene.setAudioMuted(false)
+    assert.deepEqual(scene.sound.playedKeys, [])
+    card.playCard({ effectName: '閃' })
+    assert.deepEqual(scene.sound.playedKeys, ['dodge'])
+    card.playCard()
+    assert.deepEqual(scene.sound.playedKeys, ['dodge', 'kill'])
+    scene.setAudioMuted(true)
+    card.playCard({ effectName: '閃' })
+    assert.deepEqual(scene.sound.playedKeys, ['dodge', 'kill'])
+    assert.equal(animations, 4)
+})
+
+test('Qing Guo black kills and black scrolls respond with dodge audio only', () => {
+    const blackScrollId = cardIdMatching((card) => card.type === 'scroll' && card.suit === 'club')
+    for (const id of [killId, blackScrollId]) {
+        const scene = makeScene()
+        scene.setAudioMuted(false)
+        const { player } = soundPlayer(scene, id)
+        player.generalId = 'WEI007'
+        player.event = 'AskDodgeEvent'
+        player.handleCheckClick()
+        assert.deepEqual(scene.sound.playedKeys, ['dodge'])
+    }
+})
+
+test('Long Dan plays the requested effect for both conversion directions', async () => {
+    for (const [id, event, audio] of [
+        [killId, 'AskDodgeEvent', 'dodge'],
+        [dodgeId, 'AskKillEvent', 'kill'],
+    ]) {
+        const scene = makeScene()
+        scene.setAudioMuted(false)
+        const { player } = soundPlayer(scene, id)
+        player.generalId = 'SHU005'
+        player.longDanMode = true
+        player.event = event
+        await player.submitLongDan()
+        assert.deepEqual(scene.sound.playedKeys, [audio])
+    }
+})
+
+test('Wu Sheng plays kill audio for red hand cards and equipment sources', async () => {
+    const equipmentId = cardIdMatching((card) => card.name === '麒麟弓')
+    for (const useEquipment of [false, true]) {
+        const scene = makeScene()
+        scene.setAudioMuted(false)
+        const { player } = soundPlayer(scene, peachId)
+        player.generalId = 'SHU002'
+        player.event = 'AskKillEvent'
+        player.wuShengMode = true
+        if (useEquipment) {
+            player.selectedCard = null
+            player.selectedConversionEquipmentId = equipmentId
+            player.equipments = [equipmentId]
+        }
+        await player.submitWuSheng()
+        assert.deepEqual(scene.sound.playedKeys, ['kill'])
+    }
+})
+
+test('Qi Xi and Guo Se use their scroll effects for hand and equipment sources', async () => {
+    for (const [method, id, mode, generalId, audio] of [
+        ['submitQiXi', killId, 'qiXiMode', 'WU002', 'dismantle'],
+        ['submitGuoSe', dodgeId, 'guoSeMode', 'WU004', 'contentment'],
+    ]) {
+        for (const useEquipment of [false, true]) {
+            const scene = makeScene()
+            scene.setAudioMuted(false)
+            const { player, game } = soundPlayer(scene, id)
+            player.generalId = generalId
+            player[mode] = true
+            game.gameData.round = {
+                roundPhase: 'Action', currentRoundPlayer: 'me', activePlayer: 'me',
+            }
+            const target = {
+                id: 'other', hp: 4, hand: { size: 1 }, equipments: [],
+                instance: { x: 0, y: 0 }, setPlayerSelected() {}, setOutOfDistance() {},
+                isDead() { return false },
+            }
+            game.seats = player.seats = [target]
+            game.selectTargetPlayers = [target]
+            if (useEquipment) {
+                const equipmentId = cardIdMatching((card) =>
+                    method === 'submitQiXi'
+                        ? card.name === '諸葛連弩' && card.suit === 'club'
+                        : card.name === '諸葛連弩' && card.suit === 'diamond',
+                )
+                assert.ok(equipmentId)
+                player.selectedCard = null
+                player.selectedConversionEquipmentId = equipmentId
+                player.equipments = [equipmentId]
+            }
+            await player[method]()
+            assert.deepEqual(scene.sound.playedKeys, [audio], `${method}, equipment=${useEquipment}`)
+        }
+    }
+})
+
+test('other players use batch conversion effects and do not replay local or skipped cards', async () => {
+    const GameWithCards = loadModule('src/classes/Game.ts', {
+        './index': {
+            Card: class { constructor({ scene, cardId }) { return soundCard(scene, cardId) } },
+        },
+    }).default
+    for (const [skillName, id, audio] of [
+        ['龍膽', killId, 'dodge'],
+        ['龍膽', dodgeId, 'kill'],
+        ['傾國', killId, 'dodge'],
+        ['武聖', peachId, 'kill'],
+        ['奇襲', killId, 'dismantle'],
+        ['國色', dodgeId, 'contentment'],
+    ]) {
+        const scene = makeScene()
+        scene.setAudioMuted(false)
+        const game = makeGame()
+        game.scene = scene
+        game.seats = [{ id: 'other', instance: { x: 0, y: 0 } }]
+        const event = {
+            event: 'PlayCardEvent',
+            data: { playerId: 'other', cardId: id, playType: 'inactive', targetPlayerId: '' },
+        }
+        const conversion = {
+            event: 'SkillEffectEvent',
+            data: { skillName, playerId: 'other', accepted: true, dataCardIds: [id] },
+        }
+        await GameWithCards.prototype.eventHandler.call(game, event, [event, conversion])
+        assert.deepEqual(scene.sound.playedKeys, [audio])
+        await GameWithCards.prototype.eventHandler.call(game, {
+            ...event, data: { ...event.data, playerId: 'me' },
+        }, [conversion])
+        await GameWithCards.prototype.eventHandler.call(game, {
+            ...event, data: { ...event.data, playType: 'skip' },
+        }, [conversion])
+        assert.deepEqual(scene.sound.playedKeys, [audio])
+        scene.setAudioMuted(true)
+        await GameWithCards.prototype.eventHandler.call(game, event, [conversion])
+        assert.deepEqual(scene.sound.playedKeys, [audio])
+    }
+    const source = fs.readFileSync(path.join(root, 'components/PhaserGame.vue'), 'utf8')
+    assert.match(source, /await myGame\.value\.eventHandler\(event, res\.events\)/)
+})
+
+test('unrelated, declined or missing conversion events retain the original effect', () => {
+    const conversion = {
+        event: 'SkillEffectEvent',
+        data: { skillName: '龍膽', playerId: 'other', dataCardIds: [killId], accepted: true },
+    }
+    for (const events of [
+        [],
+        [{ ...conversion, data: { ...conversion.data, accepted: false } }],
+        [{ ...conversion, data: { ...conversion.data, playerId: 'me' } }],
+        [{ ...conversion, data: { ...conversion.data, dataCardIds: [dodgeId] } }],
+        [{ ...conversion, data: { ...conversion.data, skillName: '制衡' } }],
+    ]) {
+        assert.equal(playedCardEffectName(events, 'other', killId, '殺'), '殺')
+    }
 })
 
 test('sound switch renders accessible state and is outside lobby/demo conditions', () => {

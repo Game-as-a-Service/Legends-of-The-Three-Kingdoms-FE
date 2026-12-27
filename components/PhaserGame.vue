@@ -395,7 +395,7 @@ onMounted(() => {
                             if (messages.value.length > 10) {
                                 messages.value.shift()
                             }
-                            await myGame.value.eventHandler(event)
+                            await myGame.value.eventHandler(event, res.events)
                         }
                         // 整批事件都處理完才檢查，避免清掉這批剛送來的詢問
                         if (res.data) {

@@ -81,6 +81,9 @@ function loadModule(filename, imports = {}) {
                 if (specifier === '~/src/utils/qianXun') {
                     return loadModule('src/utils/qianXun.ts')
                 }
+                if (specifier === '~/src/utils/conversionCard') {
+                    return loadModule('src/utils/conversionCard.ts')
+                }
                 if (specifier === '~/src/utils/cardTooltip') {
                     return loadModule('src/utils/cardTooltip.ts', {
                         './cardEffects': loadModule('src/utils/cardEffects.ts'),
@@ -147,6 +150,7 @@ function makePlayer(game = {}) {
     player.notices = []
     player.noticeTimers = []
     player.scene = {
+        playCardEffect() {},
         scale: { width: 1400 },
         add: {
             text: (x, y, message, style) => {

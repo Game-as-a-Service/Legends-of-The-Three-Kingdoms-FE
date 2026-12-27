@@ -111,11 +111,16 @@ export default class Card {
             ease: 'Power2',
         })
     }
-    playCard({ x = 400, y = 300 }: { x?: number; y?: number } = { x: 400, y: 300 }) {
+    playCard({
+        x = 400,
+        y = 300,
+        effectName,
+    }: { x?: number; y?: number; effectName?: string } = {}) {
         const instance = this.instance
         if (instance === null || this.scene === null) return
         this.clearTooltip()
-        if (this.audio && !this.scene.audioMute) this.audio.play()
+        if (effectName) this.scene.playCardEffect(effectName)
+        else if (this.audio && !this.scene.audioMute) this.audio.play()
         this.scene.tweens.add({
             targets: instance,
             x: x,

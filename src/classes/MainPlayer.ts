@@ -2383,7 +2383,7 @@ export default class MainPlayer extends Player {
             this.gamePlayCardHandler(this.selectedCard, this.event)
             const card = this.selectedCard
             this.selectedCard = null
-            card.playCard()
+            card.playCard({ effectName: this.event === 'AskDodgeEvent' ? '閃' : '桃' })
             this.mainInstanceMap.checkModal?.setAlpha(0)
             this.reactionType = ''
             this.reactionMode = false
@@ -2932,7 +2932,8 @@ export default class MainPlayer extends Player {
         if (this.game) this.game.selectTargetPlayers = []
         this.selectedCard = null
         // 裝備區的牌由後端狀態更新移出裝備欄；手牌才需要播出牌動畫
-        card?.playCard()
+        if (card) card.playCard({ effectName: '樂不思蜀' })
+        else this.scene.playCardEffect('樂不思蜀')
         this.clearGuoSeMode()
     }
     cancelGuoSeMode = () => {
@@ -3701,7 +3702,8 @@ export default class MainPlayer extends Player {
             scene: this.scene,
         })
         this.selectedCard = null
-        if (card && this.handCards.includes(card)) card.playCard()
+        if (card && this.handCards.includes(card)) card.playCard({ effectName: '過河拆橋' })
+        else this.scene.playCardEffect('過河拆橋')
         this.cancelQiXiMode()
     }
 
@@ -3944,7 +3946,8 @@ export default class MainPlayer extends Player {
             })
         }
         this.selectedCard = null
-        if (card && this.handCards.includes(card)) card.playCard()
+        if (card && this.handCards.includes(card)) card.playCard({ effectName: '殺' })
+        else this.scene.playCardEffect('殺')
         this.cancelWuShengMode()
         this.event = ''
         this.eventData = null
@@ -4118,7 +4121,7 @@ export default class MainPlayer extends Player {
         targetPlayer?.setPlayerSelected(false)
         if (this.game) this.game.selectTargetPlayers = []
         this.selectedCard = null
-        card.playCard()
+        card.playCard({ effectName: isDodge ? '閃' : '殺' })
         this.clearLongDanMode()
         this.resetOutofDistance()
         this.event = ''

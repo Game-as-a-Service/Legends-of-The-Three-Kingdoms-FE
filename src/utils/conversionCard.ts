@@ -15,6 +15,31 @@ interface BatchEvent {
     data?: any
 }
 
+const findConversion = (
+    events: BatchEvent[],
+    playerId: string,
+    cardId: string,
+): BatchEvent | undefined =>
+    events.find(
+        (e) =>
+            e?.event === 'SkillEffectEvent' &&
+            CONVERSION_SKILLS[e.data?.skillName] &&
+            e.data?.accepted !== false &&
+            e.data?.playerId === playerId &&
+            Array.isArray(e.data?.dataCardIds) &&
+            e.data.dataCardIds.includes(cardId),
+    )
+
+export const playedCardEffectName = (
+    events: BatchEvent[],
+    playerId: string,
+    cardId: string,
+    sourceName: string,
+): string => {
+    const conversion = findConversion(events, playerId, cardId)
+    return conversion ? CONVERSION_SKILLS[conversion.data.skillName](sourceName) : sourceName
+}
+
 /**
  * 回傳 PlayCardEvent 要顯示的牌名：有對應的轉化技事件 →「轉化後牌名（技能：來源牌名）」，否則原牌名。
  */
@@ -24,15 +49,7 @@ export const playedCardLabel = (
     cardId: string,
     sourceName: string,
 ): string => {
-    const conversion = events.find(
-        (e) =>
-            e?.event === 'SkillEffectEvent' &&
-            CONVERSION_SKILLS[e.data?.skillName] &&
-            e.data?.accepted !== false &&
-            e.data?.playerId === playerId &&
-            Array.isArray(e.data?.dataCardIds) &&
-            e.data.dataCardIds.includes(cardId),
-    )
+    const conversion = findConversion(events, playerId, cardId)
     if (!conversion) return sourceName
     const skillName = conversion.data.skillName
     return `${CONVERSION_SKILLS[skillName](sourceName)}（${skillName}：${sourceName}）`
