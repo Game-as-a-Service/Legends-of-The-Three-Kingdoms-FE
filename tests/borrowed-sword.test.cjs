@@ -269,3 +269,23 @@ test('借刀殺人：黃蓋攻擊範圍內沒人 → 選黃蓋時提示「無法
         assert.deepEqual(ids(game.selectTargetPlayers), ['Tux'])
         assertHandVisible(player, [BORROWED_SWORD_ID, ...peachIds])
     }))
+
+test('借刀殺人：再點一次取消選牌，「確定」和提示一起收掉', () => {
+    const { player } = makeLiveState()
+    const borrowedSword = player.handCards[0]
+    player.playCardHandler(borrowedSword)
+    assert.equal(player.mainInstanceMap.checkModal.alpha, 1)
+    player.playCardHandler(borrowedSword)
+    assert.equal(player.selectedCard, null)
+    assert.equal(player.mainInstanceMap.checkModal.alpha, 0)
+    assert.equal(player.hintInstance.alpha, 0)
+})
+
+test('借刀殺人：諸葛亮用最後一張手牌出時，打出後就空城，不能指定自己', () => {
+    const { game, player, yangJun, tux } = makeLiveState()
+    player.general = { name: '諸葛亮' }
+    assert.equal(game.getBorrowedSwordAttackTargets(yangJun).length, 1)
+    player.handCards = [player.handCards[0]]
+    assert.equal(game.getBorrowedSwordAttackTargets(yangJun).length, 0)
+    assert.equal(game.getBorrowedSwordAttackTargets(tux).some((target) => target.id === player.id), false)
+})
