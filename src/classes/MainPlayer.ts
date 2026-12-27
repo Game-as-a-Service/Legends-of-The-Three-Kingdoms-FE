@@ -1532,8 +1532,8 @@ export default class MainPlayer extends Player {
                 if (selectableDodgeCardIds.length === 0) {
                     this.useConfirmModal({
                         message: '護駕：你手上沒有閃，僅能拒絕。',
-                        confirmText: '確定',
-                        cancelText: '拒絕',
+                        confirmText: '拒絕',
+                        cancelText: '',
                         handleConfirm: () => {
                             this.game?.useHuJiaEffect('DECLINE', null)
                             finishHuJiaResponse()
@@ -1853,7 +1853,7 @@ export default class MainPlayer extends Player {
         this.useConfirmModal({
             message: reason,
             confirmText: '知道了',
-            cancelText: '關閉',
+            cancelText: '',
             handleConfirm: () => {
                 this.mainInstanceMap.confirmModal?.setAlpha(0)
             },
@@ -1885,7 +1885,7 @@ export default class MainPlayer extends Player {
         this.useConfirmModal({
             message: '正在送出回應，請稍候。',
             confirmText: '送出中',
-            cancelText: '送出中',
+            cancelText: '',
         })
         let accepted = false
         let completedCurrentResponse = false
@@ -1901,7 +1901,7 @@ export default class MainPlayer extends Player {
                 this.useConfirmModal({
                     message: `回應送出失敗：${message}\n請返回詢問後重試。`,
                     confirmText: '返回詢問',
-                    cancelText: '返回詢問',
+                    cancelText: '',
                     handleConfirm: reopenQuestion,
                     handleCancel: reopenQuestion,
                 })
@@ -3413,7 +3413,7 @@ export default class MainPlayer extends Player {
             this.useConfirmModal({
                 message: `激將發動失敗：${data?.message ?? error?.message ?? '未知錯誤'}`,
                 confirmText: '知道了',
-                cancelText: '關閉',
+                cancelText: '',
                 handleConfirm: () => this.handleBorrowedSwordEvent(),
                 handleCancel: () => this.handleBorrowedSwordEvent(),
             })
