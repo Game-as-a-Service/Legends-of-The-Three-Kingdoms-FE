@@ -384,13 +384,14 @@ export default class MainPlayer extends Player {
         card.arrangeCards = this.arrangeCards
         console.log('addHandCard', cardId, this.handCards.length)
     }
+    // 選中的牌維持抬高；選牌中或棄牌中也要排，否則新摸到的牌會停在畫面外（x=1000）點不到
     arrangeCards = () => {
-        if (this.selectedCard || this.discardMode) return
+        const cardY = (card: Card) => (card.selected || card === this.selectedCard ? 495 : 515)
         this.handCards = this.handCards.filter((card) => card.played === false)
         if (this.handCards.length < 6) {
             this.handCards.forEach((card, index) => {
                 const x = 60 + index * 101
-                card.updateLocation({ x, y: 515 })
+                card.updateLocation({ x, y: cardY(card) })
             })
         } else {
             const totalWidth = 800 - 330
@@ -398,7 +399,7 @@ export default class MainPlayer extends Player {
             const cardWidth = totalWidth / (cardCount - 1)
             this.handCards.forEach((card, index) => {
                 const x = 60 + index * cardWidth
-                card.updateLocation({ x, y: 515 })
+                card.updateLocation({ x, y: cardY(card) })
                 card.instance.setDepth(index)
             })
         }
@@ -744,6 +745,27 @@ export default class MainPlayer extends Player {
         //     this.seats[0].hpChange(-1)
         //     card.destroy()
         // }
+    }
+    // 收掉出牌階段做到一半的操作（選好的牌、目標、技能或武器模式）。
+    // 留到棄牌階段的話，「棄牌」會被當成丈八蛇矛出殺，或手牌排不進畫面，怎麼按都棄不了牌
+    cancelActiveOperation = () => {
+        this.cancelWuShengMode()
+        this.cancelQiXiMode()
+        if (this.guoSeMode) this.cancelGuoSeMode()
+        if (this.longDanMode) this.cancelLongDanMode()
+        if (this.viperSpearMode) this.clearViperSpearState()
+        if (this.heavenlyDoubleHalberdMode) this.clearHeavenlyDoubleHalberdMode()
+        this.clearPlayerPick()
+        if (this.game?.selectTargetPlayers?.length) {
+            this.game.selectTargetPlayers.forEach((player) => player.setPlayerSelected(false))
+            this.game.selectTargetPlayers = []
+        }
+        if (!this.selectedCard) return
+        this.selectedCard = null
+        this.resetOutofDistance()
+        this.mainInstanceMap.checkModal?.setAlpha(0)
+        this.hintInstance?.setAlpha(0)
+        this.arrangeCards()
     }
     askDiscardCards = (discardCount: number) => {
         if (this.ignoreDeadInteraction('要求棄牌')) return
