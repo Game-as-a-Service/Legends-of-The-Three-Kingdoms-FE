@@ -438,6 +438,8 @@ export default class MainPlayer extends Player {
         if (this.ignoreDeadInteraction('選取手牌')) return
         // 已經打出去的牌還在播動畫，再點到它不能算再出一次
         if (card.played) return
+        // 正在幫技能選目標：點手牌會改掉哪些人可以選，也會多選一張牌
+        if (this.playerPick) return
         if (this.wuShengSubmission) return
         // console.log(
         //     'playCardHandler',
@@ -2689,6 +2691,7 @@ export default class MainPlayer extends Player {
     handlePlayerPickClick = (player: Player) => {
         const pick = this.playerPick
         if (!pick || this.isDead() || player.isDead?.() || player.isOutofDistance) return
+        if (!pick.candidates.some((candidate) => candidate.id === player.id)) return
         if (pick.maxSelections > 1) {
             const index = pick.selectedList.findIndex((p) => p.id === player.id)
             if (index >= 0) {
