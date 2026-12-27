@@ -63,6 +63,17 @@ const interactionReceivers: Readonly<Record<string, string>> = {
 //     const res = await api.post(`/api/games/${gameId}/player:discardCards`, params)
 //     console.log(res)
 // }
+// 這些請求由 MainPlayer.submitPendingEventResponse 送出，失敗時會自己提示並重開詢問
+const selfReportedRequests = new Set([
+    'useEquipmentEffect',
+    'activateYinYangSwords',
+    'useYinYangSwordsEffect',
+    'useGreenDragonCrescentBladeEffect',
+    'useStonePiercingAxeEffect',
+    'useJianXiongEffect',
+])
+// 每回合限發動一次的主動技
+const ONCE_PER_TURN_SKILLS = ['制衡', '反間', '結姻']
 export default class Game {
     seats: Player[] = []
     hand: { tableCenter: any; handCards: Card[] } = {
@@ -90,6 +101,12 @@ export default class Game {
     api: any
     selectTargetPlayers: Player[] = []
     latestEventBatch: InteractionEvent[] = []
+    // 正在等其他玩家決定要不要出無懈可擊；這時 activePlayer 仍可能是自己，但後端不接受出牌或結束回合
+    waitingForWard: boolean = false
+    // 自己這回合已經用過的「每回合限一次」技能
+    skillsUsedThisTurn = new Set<string>()
+    // 已送出操作，還沒收到牌局更新。這時畫面還是舊的，再出牌或結束回合會被後端拒絕
+    pendingRequest: object | null = null
     // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
     settledRoles: Record<string, string> = {}
     private assertCanAct(targetPlayerIds: string[] = []) {
@@ -111,7 +128,7 @@ export default class Game {
     }
     constructor(gameData: any, scene: BattleScene, api: any) {
         this.scene = scene
-        this.api = api
+        this.api = this.watchRejectedRequests(api)
         this.seats = gameData.seats.map((player: any, index: number) => {
             const playerInstance = new Player({
                 ...player,
@@ -140,6 +157,46 @@ export default class Game {
         this.hintInstance = hintContainer
         this.gameData = gameData
         this.refreshSeatHealth([...(gameData.seats || []), gameData.me], gameData)
+    }
+    // 出牌時牌先從手上飛走才收到後端回覆。後端拒絕的話：說明原因、把牌還回手上、重新開啟還沒回應的詢問；
+    // 否則牌會從畫面上消失，詢問視窗也關了，玩家沒有按鈕可以繼續
+    private watchRejectedRequests(api: any) {
+        return new Proxy(api, {
+            get: (target, name) => {
+                const request = target[name]
+                if (typeof request !== 'function') return request
+                return (...args: unknown[]) => {
+                    const response = request.apply(target, args)
+                    if (typeof response?.then !== 'function') return response
+                    const token = (this.pendingRequest = {})
+                    const settle = () => {
+                        if (this.pendingRequest === token) this.pendingRequest = null
+                    }
+                    response.then(
+                        // 牌局更新通常和回應差不多時間到；一直沒來也不能永遠鎖住
+                        () => setTimeout(settle, 1500),
+                        (error: any) => {
+                            settle()
+                            this.handleRejectedRequest(String(name), error)
+                        },
+                    )
+                    return response
+                }
+            },
+        })
+    }
+    handleRejectedRequest = (name: string, error: any) => {
+        if (!this.me || this.me.isDead?.()) return
+        this.me.restoreHandCards()
+        if (selfReportedRequests.has(name)) return
+        const pendingAsk = this.latestEventBatch.find((event) => this.isEventAskingMe(event))
+        // 主動發動的技能（制衡、反間…）與詢問還開著的（武聖、龍膽回應）各自會顯示失敗原因
+        if (name === 'useSkillEffect' && (!pendingAsk || this.me.event)) return
+        const reason = error?.response?.data?.message || error?.message || String(error)
+        this.me.showResponseFailureNotice(`這個操作沒有成功：${reason}`)
+        if (pendingAsk && !this.me.event && !this.me.discardMode) {
+            void this.eventHandler(pendingAsk, this.latestEventBatch)
+        }
     }
     findSeatPlayer = (playerId: string): Player | undefined =>
         this.me?.id === playerId ? this.me : this.seats.find((player) => player.id === playerId)
@@ -399,6 +456,8 @@ export default class Game {
     }
     finishAction = () => {
         this.assertCanAct()
+        if (this.pendingRequest) return
+        this.me.cancelActiveOperation?.()
         const params = {
             playerId: this.me.id,
         }
@@ -575,7 +634,15 @@ export default class Game {
             targetPlayerId,
             ...(targetPlayerIds ? { targetPlayerIds } : {}),
         }
-        return this.api.useSkillEffect(this.gameId, params)
+        const request = this.api.useSkillEffect(this.gameId, params)
+        if (choice === 'ACCEPT' && ONCE_PER_TURN_SKILLS.includes(skillName)) {
+            // 後端接受才算用過；失敗由呼叫端處理
+            Promise.resolve(request).then(
+                () => this.skillsUsedThisTurn.add(skillName),
+                () => {},
+            )
+        }
+        return request
     }
     // 出過河拆橋／順手牽羊（只出牌；要拆／拿哪張牌等後端生效詢問再選）
     playTargetAreaScroll = async (targetPlayerId: string) => {
@@ -873,6 +940,7 @@ export default class Game {
                 break
             case 'NotifyDiscardEvent':
                 if (this.isEventAskingMe(event)) {
+                    this.me.cancelActiveOperation?.()
                     this.me.askDiscardCards(data.discardCount)
                 }
                 break
@@ -1166,7 +1234,15 @@ export default class Game {
         //         if (endTurnPlayer) endTurnPlayer.endTurn()
         //     }
         // }
+        const wasMyTurn = this.gameData?.round?.currentRoundPlayer === this.me.id
         this.gameData = gameData
+        this.pendingRequest = null
+        if (gameData.round?.currentRoundPlayer !== this.me.id) {
+            // 輪到別人的回合 → 每回合限一次的技能重新計算
+            this.skillsUsedThisTurn.clear()
+            // 按了「結束回合」、回應還沒回來時又選的牌也收掉，不然別人回合裡點到玩家就會送出
+            if (wasMyTurn) this.me.cancelActiveOperation?.()
+        }
     }
     // 分派詢問與清理安全網共用同一份接收者判斷。
     isEventAskingMe = (event: InteractionEvent | null | undefined): boolean => {
@@ -1188,6 +1264,27 @@ export default class Game {
                 return data[interactionReceivers[name]] === meId
             }
         }
+    }
+    // 每收到一批事件就更新：有人被問無懈可擊 → 等待中；只有「放棄無懈」→ 還有其他人沒回應，維持原狀
+    trackWardWaiting = (events: InteractionEvent[]): boolean => {
+        const isAsking = events.some(
+            ({ event }) => event === 'WaitForWardEvent' || event === 'AskPlayWardEvent',
+        )
+        const onlySkipped =
+            events.length > 0 && events.every(({ event }) => event === 'SkipWardEvent')
+        if (!onlySkipped) this.waitingForWard = isAsking
+        return this.waitingForWard
+    }
+    // 現在能不能主動出牌、發動技能或結束回合
+    canActOnMyTurn = (): boolean => {
+        const round = this.gameData?.round
+        if (this.waitingForWard || this.pendingRequest) return false
+        if (!round?.roundPhase) return true
+        return (
+            round.roundPhase === 'Action' &&
+            round.currentRoundPlayer === this.me.id &&
+            round.activePlayer === this.me.id
+        )
     }
     // 安全網：整批事件處理完後，若是自己的出牌階段且這批沒有任何詢問自己的事件，
     // 清掉 MainPlayer 上先前詢問殘留的 event / reaction / discard 狀態（避免國色等技能被誤擋）
