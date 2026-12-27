@@ -145,6 +145,8 @@ const connectedPlayersLabel = computed(() => {
 const round = ref({})
 // 最新一批事件是否有詢問自己、還沒回應的事件（剛烈、求桃等）；後端在回應完成前不接受結束回合
 const hasPendingAsk = ref(false)
+// 正在等其他玩家決定要不要出無懈可擊
+const isWaitingForWard = ref(false)
 const cardNames = Object.values(threeKingdomsCards).map((card) => card.name)
 const uniqeCardNames = [...new Set(cardNames)]
 const initDemo = () => {
@@ -321,6 +323,7 @@ onMounted(() => {
                     if (res.events) {
                         if (res.data) {
                             myGame.value.updateGameData(res.data)
+                            isWaitingForWard.value = myGame.value.trackWardWaiting(res.events)
                             hasPendingAsk.value = res.events.some((event) =>
                                 myGame.value.isEventAskingMe(event),
                             )
@@ -901,6 +904,8 @@ onBeforeUnmount(() => {
                                 startGameFlag &&
                                 round.currentRoundPlayer === playerId &&
                                 round.activePlayer === playerId &&
+                                round.roundPhase === 'Action' &&
+                                !isWaitingForWard &&
                                 !hasPendingAsk
                             "
                             @click="finishAction"

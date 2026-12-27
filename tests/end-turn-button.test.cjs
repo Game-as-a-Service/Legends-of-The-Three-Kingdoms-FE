@@ -18,7 +18,7 @@ function endTurnCondition() {
 }
 
 // 用元件真正的 hasPendingAsk 計算式與真正的 Game.isEventAskingMe 判斷按鈕是否顯示
-function isShown(events, { activePlayer = 'me', currentRoundPlayer = 'me' } = {}) {
+function isShown(events, { activePlayer = 'me', currentRoundPlayer = 'me', roundPhase = 'Action' } = {}) {
     const assignment = source.match(/hasPendingAsk\.value = (res\.events\.some\([\s\S]+?\n {28}\))/)
     assert.ok(assignment, 'Missing hasPendingAsk assignment')
     const hasPendingAsk = vm.runInNewContext(assignment[1], {
@@ -29,7 +29,8 @@ function isShown(events, { activePlayer = 'me', currentRoundPlayer = 'me' } = {}
         isConnected: true,
         startGameFlag: true,
         playerId: 'me',
-        round: { activePlayer, currentRoundPlayer },
+        round: { activePlayer, currentRoundPlayer, roundPhase },
+        isWaitingForWard: makeGame().trackWardWaiting(events),
         hasPendingAsk,
     })
 }
@@ -64,4 +65,12 @@ test('結束回合：需要棄牌時不顯示', () => {
 test('結束回合：不是自己的回合或正在等別人時不顯示', () => {
     assert.equal(isShown([], { currentRoundPlayer: 'other', activePlayer: 'other' }), false)
     assert.equal(isShown([gangLieAsk('other')], { activePlayer: 'other' }), false)
+})
+
+test('結束回合：正在等別人決定要不要出無懈可擊時不顯示', () => {
+    assert.equal(isShown([{ event: 'WaitForWardEvent', data: {} }]), false)
+})
+
+test('結束回合：還在判定階段時不顯示', () => {
+    assert.equal(isShown([], { roundPhase: 'Judgement' }), false)
 })
