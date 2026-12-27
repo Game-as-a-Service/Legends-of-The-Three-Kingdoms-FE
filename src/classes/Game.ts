@@ -90,6 +90,8 @@ export default class Game {
     api: any
     selectTargetPlayers: Player[] = []
     latestEventBatch: InteractionEvent[] = []
+    // 正在等其他玩家決定要不要出無懈可擊；這時 activePlayer 仍可能是自己，但後端不接受出牌或結束回合
+    waitingForWard: boolean = false
     // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
     settledRoles: Record<string, string> = {}
     private assertCanAct(targetPlayerIds: string[] = []) {
@@ -399,6 +401,7 @@ export default class Game {
     }
     finishAction = () => {
         this.assertCanAct()
+        this.me.cancelActiveOperation?.()
         const params = {
             playerId: this.me.id,
         }
@@ -873,6 +876,7 @@ export default class Game {
                 break
             case 'NotifyDiscardEvent':
                 if (this.isEventAskingMe(event)) {
+                    this.me.cancelActiveOperation?.()
                     this.me.askDiscardCards(data.discardCount)
                 }
                 break
@@ -1188,6 +1192,29 @@ export default class Game {
                 return data[interactionReceivers[name]] === meId
             }
         }
+    }
+    // 每收到一批事件就更新：有人被問無懈可擊 → 等待中；只有「放棄無懈」→ 還有其他人沒回應，維持原狀
+    trackWardWaiting = (events: InteractionEvent[]): boolean => {
+        const isAsking = events.some(
+            ({ event }) => event === 'WaitForWardEvent' || event === 'AskPlayWardEvent',
+        )
+        const onlySkipped =
+            events.length > 0 && events.every(({ event }) => event === 'SkipWardEvent')
+        if (!onlySkipped) this.waitingForWard = isAsking
+        // 無懈可擊已經結算，自己的詢問卻還開著（例如和別人同時送出，回應途中才收到詢問）→ 收掉
+        if (!onlySkipped && !isAsking) this.me?.closeSettledWardPrompt?.()
+        return this.waitingForWard
+    }
+    // 現在能不能主動出牌、發動技能或結束回合
+    canActOnMyTurn = (): boolean => {
+        const round = this.gameData?.round
+        if (this.waitingForWard) return false
+        if (!round?.roundPhase) return true
+        return (
+            round.roundPhase === 'Action' &&
+            round.currentRoundPlayer === this.me.id &&
+            round.activePlayer === this.me.id
+        )
     }
     // 安全網：整批事件處理完後，若是自己的出牌階段且這批沒有任何詢問自己的事件，
     // 清掉 MainPlayer 上先前詢問殘留的 event / reaction / discard 狀態（避免國色等技能被誤擋）

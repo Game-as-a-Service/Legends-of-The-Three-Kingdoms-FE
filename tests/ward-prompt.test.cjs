@@ -1,4 +1,4 @@
-const { assert, test, makePlayer } = require('./helpers/harness.cjs')
+const { assert, test, makePlayer, makeGame } = require('./helpers/harness.cjs')
 
 // 無懈可擊詢問的提示文字：延時錦囊判定（樂不思蜀／閃電）沒有使用者，後端 wardTriggerPlayerId 為 null，
 // 原本會顯示「(null對諸葛亮)」。
@@ -49,4 +49,39 @@ test('全體目標的錦囊（南蠻入侵）：目標顯示「全體」', () =>
         }),
     )
     assert.equal(player.hint, '是否要出無懈可擊？（甘寧 對 全體 使用 南蠻入侵）')
+})
+
+// 兩個人同時出無懈可擊：自己的那張送出途中又收到詢問，接著後端就結算了。詢問還留著的話，按下去會被拒絕
+function askedDuringSubmit() {
+    const game = makeGame()
+    const player = playerWithHint()
+    game.me = player
+    player.checkAlpha = 1
+    player.mainInstanceMap = { checkModal: { setAlpha: (alpha) => (player.checkAlpha = alpha) } }
+    player.handCards = []
+    player.processEvent(
+        ask({ wardTriggerPlayerId: 'dino', wardTriggerCardId: 'SCK078', targetPlayerIds: ['zhuge'] }),
+    )
+    assert.equal(player.event, 'AskPlayWardEvent')
+    assert.equal(player.checkAlpha, 1)
+    return { game, player }
+}
+
+test('無懈可擊結算後，還開著的詢問要收掉', () => {
+    const { game, player } = askedDuringSubmit()
+    game.trackWardWaiting([
+        { event: 'PlayCardEvent' },
+        { event: 'PlayWardCardEvent' },
+        { event: 'AskKillEvent' },
+    ])
+    assert.equal(player.event, '')
+    assert.equal(player.checkAlpha, 0)
+})
+
+test('只是別人放棄無懈可擊、或又問了一次時，詢問要留著', () => {
+    const { game, player } = askedDuringSubmit()
+    game.trackWardWaiting([{ event: 'SkipWardEvent' }])
+    game.trackWardWaiting([{ event: 'PlayCardEvent' }, { event: 'AskPlayWardEvent' }])
+    assert.equal(player.event, 'AskPlayWardEvent')
+    assert.equal(player.checkAlpha, 1)
 })
