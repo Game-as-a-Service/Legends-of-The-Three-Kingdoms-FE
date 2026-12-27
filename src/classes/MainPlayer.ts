@@ -712,6 +712,12 @@ export default class MainPlayer extends Player {
             this.mainInstanceMap.checkModal?.setAlpha(1)
             return
         }
+        // 裝備、無中生有等點了就打出的牌：先收掉之前選好的牌、目標和「確定」，不然之後按確定沒反應
+        if (this.selectedCard) {
+            this.moveHandCard(this.selectedCard, false)
+            this.clearHeavenlyDoubleHalberdMode()
+            this.resetOutofDistance()
+        }
         card.playCard()
         this.gamePlayCardHandler(card)
         this.selectedCard = null

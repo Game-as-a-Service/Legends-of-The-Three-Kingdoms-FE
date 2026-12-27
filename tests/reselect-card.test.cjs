@@ -43,3 +43,29 @@ test('按「取消」後馬上選另一張：動畫結束後選取還在', () =>
     finishTweens()
     assert.equal(player.selectedCard, invasion)
 })
+
+test('選好殺和目標後改點裝備：裝備打出，殺的目標和「確定」一起收掉', () => {
+    const { game, player } = setup()
+    const sent = []
+    player.gamePlayCardHandler = (card) => sent.push(card.id)
+    player.hasHorseSkill = () => false
+    const seat = { id: 'b', hp: 4, general: { name: '甘寧' }, hand: { size: 1 }, equipments: [], delayScrolls: [], isDead: () => false, setPlayerSelected(value) { this.selected = value }, setOutOfDistance() {} }
+    player.seats = game.seats = [seat]
+    const [kill, armor] = ['殺', '八卦陣'].map((name) => {
+        const id = cardIdMatching((card) => card.name === name)
+        return { id, name, played: false, instance: { ...modal(), x: 0, y: 515 }, playCard() { this.played = true } }
+    })
+    player.handCards = [kill, armor]
+    player.playCardHandler(kill)
+    game.handleClickPlayer(seat)
+    assert.equal(game.selectTargetPlayers.length, 1)
+
+    player.playCardHandler(armor)
+
+    assert.deepEqual(sent, [armor.id])
+    assert.equal(player.selectedCard, null)
+    assert.equal(game.selectTargetPlayers.length, 0)
+    assert.equal(seat.selected, false)
+    assert.equal(player.mainInstanceMap.checkModal.alpha, 0)
+    assert.equal(kill.played, false)
+})
