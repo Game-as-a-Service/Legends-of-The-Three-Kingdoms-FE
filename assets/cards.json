@@ -59,7 +59,7 @@
         "id": "BS8008",
         "name": "殺",
         "rank": 8,
-        "suit": "heart",
+        "suit": "spade",
         "type": "basic",
         "audio": "kill"
     },
@@ -355,7 +355,7 @@
         "id": "SH6045",
         "name": "樂不思蜀",
         "rank": 6,
-        "suit": "spade",
+        "suit": "heart",
         "type": "scroll",
         "audio": "contentment"
     },
