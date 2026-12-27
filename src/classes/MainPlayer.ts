@@ -432,6 +432,8 @@ export default class MainPlayer extends Player {
             return modal
         }
     }
+    // 自己的回合，但在等別人回應（無懈可擊），或還在判定、摸牌：這時主動出牌一定會被後端拒絕
+    isWaitingForOthers = () => !this.event && this.game?.canActOnMyTurn?.() === false
     playCardHandler = (card: Card) => {
         if (this.ignoreDeadInteraction('選取手牌')) return
         if (this.wuShengSubmission) return
@@ -490,6 +492,7 @@ export default class MainPlayer extends Player {
             }
             return
         }
+        if (this.isWaitingForOthers()) return
         if (this.qiXiMode) {
             this.handleQiXiCardClick(card)
             return
@@ -905,6 +908,7 @@ export default class MainPlayer extends Player {
         const canUseDuringTurn = this.game?.getActivePlayer() === this.id && !this.event
         const canUseForAskKill = this.isKillResponseEvent()
         if (!canUseDuringTurn && !canUseForAskKill) return false
+        if (this.isWaitingForOthers()) return false
         if (
             this.discardMode ||
             this.reactionMode ||
@@ -2303,6 +2307,11 @@ export default class MainPlayer extends Player {
         if (this.ignoreDeadInteraction('送出出牌')) return
         console.log('確認 按鈕被按下', this.selectedCard, this.event)
         if (this.wuShengSubmission) return
+        // 選好牌之後才輪到別人回應：不送出，收掉選取，牌留在手上
+        if (this.isWaitingForOthers()) {
+            this.cancelActiveOperation()
+            return
+        }
         // 選目標後諸葛亮才打光手牌（空城生效）：不送出，提示改選其他目標
         const kongChengTarget = this.getSelectedKillOrDuelTargets().find(isKillOrDuelImmune)
         if (kongChengTarget) {
@@ -2769,6 +2778,7 @@ export default class MainPlayer extends Player {
         bindSkillTooltip(scene, background, text)
         background.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
             if (this.ignoreDeadInteraction(`發動${text}`)) return
+            if (this.isWaitingForOthers()) return
             onClick()
         })
         this.instance.add(container)
