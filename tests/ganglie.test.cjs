@@ -107,7 +107,7 @@ test('Gang Lie stage 2 only offers DAMAGE when the source has fewer than two han
     handleAskSkillEffectEvent(player, stage2Ask())
     assert.match(player.confirm.message, /只能受到 1 點傷害/)
     assert.equal(player.confirm.confirmText, '受 1 點傷害')
-    assert.equal(player.confirm.cancelText, '受 1 點傷害')
+    assert.equal(player.confirm.cancelText, '', '只有一個選項，不能出現兩個一樣的按鈕')
     player.confirm.handleConfirm()
     assert.equal(player.selectionOpened, undefined, 'no card selection is offered')
     assert.deepEqual(plain(calls), [['剛烈', 'DAMAGE', []]])

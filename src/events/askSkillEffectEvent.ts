@@ -225,7 +225,8 @@ const handleGangLie: SkillEffectHandler = (mainPlayer, event) => {
             mainPlayer.useConfirmModal({
                 message: `${xiaHouName} 發動剛烈：你的手牌不足兩張，只能受到 1 點傷害。`,
                 confirmText: '受 1 點傷害',
-                cancelText: '受 1 點傷害',
+                // 只有一個合法選項，不顯示第二個按鈕
+                cancelText: '',
                 handleConfirm: () => submitResponse('DAMAGE', []),
                 handleCancel: () => submitResponse('DAMAGE', []),
             })
