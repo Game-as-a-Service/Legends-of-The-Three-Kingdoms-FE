@@ -41,7 +41,7 @@ const handleFanKui: SkillEffectHandler = (mainPlayer, event) => {
         mainPlayer.useConfirmModal({
             message: `${sourcePlayerName}沒有可獲得的牌，無法發動反饋。`,
             confirmText: '略過',
-            cancelText: '略過',
+            cancelText: '',
             handleConfirm: skip,
             handleCancel: skip,
         })
@@ -99,7 +99,7 @@ const handleGuiCai: SkillEffectHandler = (mainPlayer, event) => {
         mainPlayer.useConfirmModal({
             message: `${judgedPlayerName}的判定牌為${originalCardName}，你沒有手牌可發動鬼才。`,
             confirmText: '略過',
-            cancelText: '略過',
+            cancelText: '',
             handleConfirm: skip,
             handleCancel: skip,
         })
@@ -314,7 +314,7 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
         mainPlayer.useConfirmModal({
             message: `${attackerName}對你使用殺，但你無法發動流離。`,
             confirmText: '略過',
-            cancelText: '略過',
+            cancelText: '',
             handleConfirm: skip,
             handleCancel: skip,
         })
@@ -597,9 +597,7 @@ const handleGuanXing: SkillEffectHandler = (mainPlayer, event) => {
 const handleJiJiang: SkillEffectHandler = (mainPlayer, event) => {
     const liuBei = mainPlayer.seats.find((player) => player.id === event.data?.dataPlayerId)
     const liuBeiName = liuBei?.general?.name || event.data?.dataPlayerId || '主公'
-    const killCardIds = mainPlayer.handCards
-        .filter((card) => card.name === '殺')
-        .map((card) => card.id)
+    const killCardIds = mainPlayer.getCardIdsUsableAsKill()
     let responseSubmitted = false
     const finishResponse = () => {
         mainPlayer.event = ''
@@ -617,9 +615,9 @@ const handleJiJiang: SkillEffectHandler = (mainPlayer, event) => {
 
     if (killCardIds.length === 0) {
         mainPlayer.useConfirmModal({
-            message: `${liuBeiName}發動激將，但你手上沒有殺，僅能拒絕。`,
-            confirmText: '確定',
-            cancelText: '拒絕',
+            message: `${liuBeiName}發動激將，但你沒有可以當殺的牌，僅能拒絕。`,
+            confirmText: '拒絕',
+            cancelText: '',
             handleConfirm: decline,
             handleCancel: decline,
         })
