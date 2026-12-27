@@ -89,6 +89,8 @@ export default class Game {
     hintInstance!: Phaser.GameObjects.Container
     api: any
     selectTargetPlayers: Player[] = []
+    // 正在結算的方天畫戟殺的所有目標（流離不能再轉移給這些人）；出下一張牌時清掉
+    halberdTargetIds: string[] = []
     latestEventBatch: InteractionEvent[] = []
     // 正在等其他玩家決定要不要出無懈可擊；這時 activePlayer 仍可能是自己，但後端不接受出牌或結束回合
     waitingForWard: boolean = false
@@ -654,6 +656,8 @@ export default class Game {
         const data = event.data
         switch (event.event) {
             case 'PlayCardEvent':
+                if (data.playType === 'active' && data.playerId === this.gameData.round?.currentRoundPlayer)
+                    this.halberdTargetIds = []
                 if (data.playType === 'skip') {
                     return
                 }
@@ -953,6 +957,7 @@ export default class Game {
                 const allPlayers = [...this.seats, this.me]
                 const attacker = allPlayers.find((player) => player.id === data.attackerPlayerId)
                 const targetPlayerIds: string[] = data.targetPlayerIds || []
+                this.halberdTargetIds = targetPlayerIds
                 const targetNames = targetPlayerIds
                     .map((id) => allPlayers.find((player) => player.id === id)?.general?.name || id)
                     .join('、')

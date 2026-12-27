@@ -287,6 +287,7 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
             (player) =>
                 player.hp > 0 &&
                 player.id !== attackerId &&
+                !mainPlayer.game?.halberdTargetIds?.includes(player.id) &&
                 !isKillOrDuelImmune(player) &&
                 (mainPlayer.game?.canAttack(mainPlayer, player, discardCardId) ?? false),
         )
