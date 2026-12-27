@@ -76,9 +76,9 @@ Check out the [deployment documentation](https://nuxt.com/docs/getting-started/d
 
 ## Card effect tooltips
 
-Keep the mouse stationary over a card for two seconds to show its Traditional
+Keep the mouse stationary over a card for one second to show its Traditional
 Chinese effect summary. Moving the mouse immediately dismisses it, including
-movement within the same card; remaining still for another two seconds shows it
+movement within the same card; remaining still for another one second shows it
 again. Leaving, clicking, playing/discarding, hiding a modal, or shutting down the
 scene also clears the hint. Tooltips do not intercept clicks or reveal anonymous
 opponent hand cards. Hand cards, equipment, judgment cards, and known cards in
@@ -86,6 +86,13 @@ selection dialogs share the same behavior.
 
 See the [standard-edition card effect table and rule sources](docs/card-effects.md).
 These summaries describe the rules; they do not change backend card resolution.
+
+Skill buttons also show their effect after one stationary second. Hover over a
+general's name on the game board to see all of that general's skills, including
+passive and lord skills. Both use the same tooltip lifecycle as cards, and retain
+their original click behavior. Summaries cover all 27 generals in the current
+roster: the 25 standard generals and the original Wind-pack Huang Zhong / Wei Yan.
+They do not grant skills, change lord-skill eligibility, or alter skill resolution.
 
 ## Game sound control
 

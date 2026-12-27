@@ -18,6 +18,7 @@ import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongChen
 import { isSnatchOrContentmentImmune, qianXunBlockedReason } from '~/src/utils/qianXun'
 import { isAxiosError } from 'axios'
 import { bindCardTooltip } from '~/src/utils/cardTooltip'
+import { bindSkillTooltip } from '~/src/utils/skillTooltip'
 
 const threeKingdomsCards: { [key in ThreeKingdomsCardIds]: ThreeKingdomsCard } =
     threeKingdomsCardsJson as { [key in ThreeKingdomsCardIds]: ThreeKingdomsCard }
@@ -2743,6 +2744,7 @@ export default class MainPlayer extends Player {
         const label = scene.add.text(0, 0, text, { fontSize: '18px', color: '#fff' })
         label.setOrigin(0.5)
         const container = scene.add.container(x, -14, [background, label])
+        bindSkillTooltip(scene, background, text)
         background.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
             if (this.ignoreDeadInteraction(`發動${text}`)) return
             onClick()

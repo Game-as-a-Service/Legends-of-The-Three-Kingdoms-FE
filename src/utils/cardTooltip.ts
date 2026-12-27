@@ -1,12 +1,17 @@
-import { getCardEffect, type CardEffect } from './cardEffects'
+import { getCardEffect } from './cardEffects'
 
-export const CARD_TOOLTIP_DELAY = 2000
+export const CARD_TOOLTIP_DELAY = 1000
 const controllers = new WeakMap<Phaser.Scene, CardTooltipController>()
+
+interface EffectDescription {
+    category: string
+    effect: string
+}
 
 interface Hover {
     target: Phaser.GameObjects.GameObject
     name: string
-    description: CardEffect
+    description: EffectDescription
     pointer: Phaser.Input.Pointer
     x: number
     y: number
@@ -28,7 +33,7 @@ class CardTooltipController {
     start(
         target: Phaser.GameObjects.GameObject,
         name: string,
-        description: CardEffect,
+        description: EffectDescription,
         pointer: Phaser.Input.Pointer,
     ) {
         this.clear()
@@ -141,6 +146,15 @@ export function bindCardTooltip(
         console.warn(`[cardTooltip] 找不到卡牌效果說明：${name}`)
         return () => {}
     }
+    return bindEffectTooltip(scene, target, name, description)
+}
+
+export function bindEffectTooltip(
+    scene: Phaser.Scene,
+    target: Phaser.GameObjects.GameObject,
+    name: string,
+    description: EffectDescription,
+) {
     let controller: CardTooltipController | undefined
     const clear = () => controller?.end(target)
     target.on('pointerover', (pointer: Phaser.Input.Pointer) => {

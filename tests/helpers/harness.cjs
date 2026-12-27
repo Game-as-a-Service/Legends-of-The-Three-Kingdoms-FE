@@ -89,6 +89,14 @@ function loadModule(filename, imports = {}) {
                         './cardEffects': loadModule('src/utils/cardEffects.ts'),
                     })
                 }
+                if (specifier === '~/src/utils/skillTooltip') {
+                    return loadModule('src/utils/skillTooltip.ts', {
+                        './cardTooltip': loadModule('src/utils/cardTooltip.ts', {
+                            './cardEffects': loadModule('src/utils/cardEffects.ts'),
+                        }),
+                        './skillEffects': loadModule('src/utils/skillEffects.ts'),
+                    })
+                }
                 if (specifier === '../utils/killDebug') {
                     return { killLog: (...args) => logs.push(args) }
                 }

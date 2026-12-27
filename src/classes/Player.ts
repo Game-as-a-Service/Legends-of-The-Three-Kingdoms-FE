@@ -7,6 +7,7 @@ import Game from './Game'
 import weaponFeaturesJson from '~/assets/weaponFeatures.json'
 import type { HealthStatus } from '~/src/utils/seatHealth'
 import { bindCardTooltip } from '~/src/utils/cardTooltip'
+import { bindGeneralSkillTooltip } from '~/src/utils/skillTooltip'
 const weaponFeatures: { [key: string]: WeaponFeature } = weaponFeaturesJson
 export default class Player {
     id: string
@@ -141,6 +142,8 @@ export default class Player {
             padding: cjkPadding,
         })
         generralText.setOrigin(0, 0.5)
+        generralText.setInteractive().on('pointerdown', () => this.handleClickPlayer(this))
+        bindGeneralSkillTooltip(scene, generralText, this.generalId, this.general.name)
         const hpContainer = this.initHpInstance(this.hp, this.general.hp)
         this.instanceMap.hp = hpContainer
 
