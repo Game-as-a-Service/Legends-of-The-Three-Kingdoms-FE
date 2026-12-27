@@ -578,15 +578,13 @@ export default class MainPlayer extends Player {
         ) {
             if (this.selectedCard == card) {
                 // 卡片下移
+                this.selectedCard = null
                 this.scene.tweens.add({
                     targets: card.instance,
                     x: card.instance.x,
                     y: card.instance.y + 20,
                     duration: 500, // 持續時間（毫秒）
                     ease: 'Power2',
-                    onComplete: () => {
-                        this.clearSelectedCardAfterTween(card)
-                    },
                 })
                 this.clearHeavenlyDoubleHalberdMode()
                 this.resetOutofDistance()
@@ -710,15 +708,13 @@ export default class MainPlayer extends Player {
         if (card.name === '借刀殺人') {
             if (this.selectedCard == card) {
                 // 卡片下移
+                this.selectedCard = null
                 this.scene.tweens.add({
                     targets: card.instance,
                     x: card.instance.x,
                     y: card.instance.y + 20,
                     duration: 500, // 持續時間（毫秒）
                     ease: 'Power2',
-                    onComplete: () => {
-                        this.clearSelectedCardAfterTween(card)
-                    },
                 })
                 this.game?.clearBorrowedSwordSelection()
                 this.resetOutofDistance()
@@ -2195,17 +2191,6 @@ export default class MainPlayer extends Player {
         this.bindModalHandCardBlocker(popupContainer)
         return
     }
-    // 取消選牌的動畫結束後才清掉 selectedCard；若期間已改選別張牌，這裡會把新選的牌清掉
-    clearSelectedCardAfterTween = (expectedCard: Card) => {
-        if (this.selectedCard !== expectedCard) {
-            killLog(
-                'warn',
-                '取消選牌動畫結束時 selectedCard 已被改選，仍將其清除',
-                this.getDebugSnapshot(),
-            )
-        }
-        this.selectedCard = null
-    }
     getDebugSnapshot = () => {
         const selectedCard = this.selectedCard
         const isReactiveEvent = [
@@ -2632,16 +2617,15 @@ export default class MainPlayer extends Player {
         }
         if (this.selectedCard) {
             const deselectedCard = this.selectedCard
-            this.selectedCard.instance.setAlpha(1)
+            // 立刻清掉選取：等動畫結束才清的話，0.5 秒內改選的另一張牌會被一起清掉，按「確定」就沒反應
+            this.selectedCard = null
+            deselectedCard.instance.setAlpha(1)
             this.scene.tweens.add({
-                targets: this.selectedCard.instance,
-                x: this.selectedCard.instance.x,
-                y: this.selectedCard.instance.y + 20,
+                targets: deselectedCard.instance,
+                x: deselectedCard.instance.x,
+                y: deselectedCard.instance.y + 20,
                 duration: 500, // 持續時間（毫秒）
                 ease: 'Power2',
-                onComplete: () => {
-                    this.clearSelectedCardAfterTween(deselectedCard)
-                },
             })
         }
         if (this.guoSeMode) {
