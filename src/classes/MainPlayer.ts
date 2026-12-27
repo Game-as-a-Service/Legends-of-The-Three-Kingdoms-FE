@@ -922,6 +922,13 @@ export default class MainPlayer extends Player {
     }
     handleWeaponClick = () => {
         if (!this.canTriggerViperSpear() || this.hasOpenModal()) return
+        // 這回合不能再出殺了：馬上說明，不要等選好目標、棄兩張牌才被拒絕
+        if (!this.isKillResponseEvent() && !this.canUseAnotherActiveKill()) {
+            this.showKillBlockedReason(
+                '不能出殺：本回合已經出過一張殺，除非使用諸葛連弩或特殊連續出殺效果。',
+            )
+            return
+        }
         this.selectedWeapon = this.equipments[0]
         this.viperSpearMode = true
         this.weaponActionBorder?.setAlpha(1)
