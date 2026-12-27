@@ -4255,6 +4255,29 @@ export default class MainPlayer extends Player {
         handleCancel?: () => void
     }) => {
         if (this.ignoreDeadInteraction('開啟選牌框')) return
+        type ModalCard = Card | Phaser.GameObjects.Container
+        const modal = this.mainInstanceMap.selectCardModal
+        const setSelected = (card: ModalCard, selected: boolean) => {
+            const isFullCard = 'instance' in card
+            const container = isFullCard ? card.instance : card
+            const background = container.getAt<Phaser.GameObjects.Rectangle>(0)
+            background.setFillStyle(selected ? 0xffedb3 : 0xffffff)
+            background.setStrokeStyle(
+                selected ? 4 : isFullCard ? 2 : 0,
+                selected ? 0xffc107 : 0x000000,
+            )
+            if (isFullCard) card.selected = selected
+        }
+        const selectSingleCard = (card: ModalCard, cardId: string) => {
+            const previous: ModalCard | null = modal?.getData('selectedCard')
+            const deselect = modal?.getData('selectedCardId') === cardId
+            if (previous) setSelected(previous, false)
+            if (!deselect) setSelected(card, true)
+            modal?.setData('selectedCard', deselect ? null : card)
+            modal?.setData('selectedCardId', deselect ? null : cardId)
+            modal?.setData('selectedCards', deselect ? [] : [card])
+            modal?.setData('selectedCardIds', deselect ? [] : [cardId])
+        }
         // 如果有handCardCount 產生同樣數量的手牌卡片 卡片小小的可以點就行
         for (let i = 0; i < handCardCount; i++) {
             const leftBase = 300 - (handCardCount - 1) * 60
@@ -4268,51 +4291,7 @@ export default class MainPlayer extends Player {
             container.setSize(100, 40)
             r.setInteractive().on('pointerdown', () => {
                 console.log('選擇手牌', i)
-                const preCard = this.mainInstanceMap.selectCardModal?.getData('selectedCard')
-                const preCardId = this.mainInstanceMap.selectCardModal?.getData('selectedCardId')
-                if (preCardId === `handCard-${i}`) {
-                    this.scene.tweens.add({
-                        targets: preCard,
-                        x: preCard.x,
-                        y: preCard.y + 20,
-                        duration: 500, // 持續時間（毫秒）
-                        ease: 'Power2',
-                    })
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCard', null)
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCardId', null)
-                    return
-                }
-                //點擊後向上移動10px
-                this.scene.tweens.add({
-                    targets: container,
-                    x: container.x,
-                    y: container.y - 20,
-                    duration: 500, // 持續時間（毫秒）
-                    ease: 'Power2',
-                })
-                // 判斷是裝備卡還是手牌卡
-                if (preCard) {
-                    if (preCardId?.includes('handCard')) {
-                        this.scene.tweens.add({
-                            targets: preCard,
-                            x: preCard.x,
-                            y: preCard.y + 20,
-                            duration: 500, // 持續時間（毫秒）
-                            ease: 'Power2',
-                        })
-                    } else {
-                        this.scene.tweens.add({
-                            targets: preCard.instance,
-                            x: preCard.instance.x,
-                            y: preCard.instance.y + 20,
-                            duration: 500, // 持續時間（毫秒）
-                            ease: 'Power2',
-                        })
-                        preCard.selected = false
-                    }
-                }
-                this.mainInstanceMap.selectCardModal?.setData('selectedCard', container)
-                this.mainInstanceMap.selectCardModal?.setData('selectedCardId', `handCard-${i}`)
+                selectSingleCard(container, `handCard-${i}`)
             })
             this.mainInstanceMap.selectCardModal?.add(container)
             this.mainInstanceMap.selectCardModal?.getData('cardInstance').push(container)
@@ -4344,24 +4323,12 @@ export default class MainPlayer extends Player {
                     const selectedIndex = selectedCardIds.indexOf(cardIds[i])
                     if (maxSelectionCount > 1) {
                         if (selectedIndex >= 0) {
-                            this.scene.tweens.add({
-                                targets: selectedCards[selectedIndex],
-                                x: selectedCards[selectedIndex].x,
-                                y: selectedCards[selectedIndex].y + 20,
-                                duration: 500,
-                                ease: 'Power2',
-                            })
+                            setSelected(selectedCards[selectedIndex], false)
                             selectedCards.splice(selectedIndex, 1)
                             selectedCardIds.splice(selectedIndex, 1)
                         } else {
                             if (selectedCardIds.length >= maxSelectionCount) return
-                            this.scene.tweens.add({
-                                targets: container,
-                                x: container.x,
-                                y: container.y - 20,
-                                duration: 500,
-                                ease: 'Power2',
-                            })
+                            setSelected(container, true)
                             selectedCards.push(container)
                             selectedCardIds.push(cardIds[i])
                         }
@@ -4384,56 +4351,7 @@ export default class MainPlayer extends Player {
                         updateCardPage?.()
                         return
                     }
-                    const preCard = this.mainInstanceMap.selectCardModal?.getData('selectedCard')
-                    const preCardId =
-                        this.mainInstanceMap.selectCardModal?.getData('selectedCardId')
-                    if (preCardId === cardIds[i]) {
-                        this.scene.tweens.add({
-                            targets: preCard,
-                            x: preCard.x,
-                            y: preCard.y + 20,
-                            duration: 500, // 持續時間（毫秒）
-                            ease: 'Power2',
-                        })
-                        this.mainInstanceMap.selectCardModal?.setData('selectedCard', null)
-                        this.mainInstanceMap.selectCardModal?.setData('selectedCardId', null)
-                        this.mainInstanceMap.selectCardModal?.setData('selectedCardIds', [])
-                        updateCardPage?.()
-                        return
-                    }
-                    //點擊後向上移動10px
-                    this.scene.tweens.add({
-                        targets: container,
-                        x: container.x,
-                        y: container.y - 20,
-                        duration: 500, // 持續時間（毫秒）
-                        ease: 'Power2',
-                    })
-                    // 判斷是裝備卡還是手牌卡
-                    if (preCard) {
-                        if (preCardId?.includes('handCard')) {
-                            this.scene.tweens.add({
-                                targets: preCard,
-                                x: preCard.x,
-                                y: preCard.y + 20,
-                                duration: 500, // 持續時間（毫秒）
-                                ease: 'Power2',
-                            })
-                        } else {
-                            this.scene.tweens.add({
-                                targets: preCard.instance,
-                                x: preCard.instance.x,
-                                y: preCard.instance.y + 20,
-                                duration: 500, // 持續時間（毫秒）
-                                ease: 'Power2',
-                            })
-                            preCard.selected = false
-                        }
-                    }
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCard', container)
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCardId', cardIds[i])
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCards', [container])
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCardIds', [cardIds[i]])
+                    selectSingleCard(container, cardIds[i])
                     updateCardPage?.()
                 })
                 pageCards.push(container)
@@ -4492,42 +4410,7 @@ export default class MainPlayer extends Player {
                     y: 200,
                     scene: this.scene,
                     playCardHandler: (card: Card) => {
-                        // 卡片向上移動 10 px
-                        if (card.selected) {
-                            this.scene.tweens.add({
-                                targets: card.instance,
-                                x: card.instance.x,
-                                y: card.instance.y + 20,
-                                duration: 500, // 持續時間（毫秒）
-                                ease: 'Power2',
-                            })
-                            card.selected = false
-                            this.mainInstanceMap.selectCardModal?.setData('selectedCard', null)
-                            this.mainInstanceMap.selectCardModal?.setData('selectedCardId', null)
-                        } else {
-                            this.scene.tweens.add({
-                                targets: card.instance,
-                                x: card.instance.x,
-                                y: card.instance.y - 20,
-                                duration: 500, // 持續時間（毫秒）
-                                ease: 'Power2',
-                            })
-                            card.selected = true
-                            const preCard =
-                                this.mainInstanceMap.selectCardModal?.getData('selectedCard')
-                            if (preCard) {
-                                this.scene.tweens.add({
-                                    targets: preCard.instance,
-                                    x: preCard.instance.x,
-                                    y: preCard.instance.y + 20,
-                                    duration: 500, // 持續時間（毫秒）
-                                    ease: 'Power2',
-                                })
-                                preCard.selected = false
-                            }
-                            this.mainInstanceMap.selectCardModal?.setData('selectedCard', card)
-                            this.mainInstanceMap.selectCardModal?.setData('selectedCardId', card.id)
-                        }
+                        selectSingleCard(card, card.id)
                     },
                 })
                 this.mainInstanceMap.selectCardModal?.add(card.instance)
@@ -4547,61 +4430,14 @@ export default class MainPlayer extends Player {
             container.setSize(100, 40)
             bindCardTooltip(this.scene, r, delayScrolls[i].effectName)
             r.setInteractive().on('pointerdown', () => {
-                const preCard = this.mainInstanceMap.selectCardModal?.getData('selectedCard')
-                const preCardId = this.mainInstanceMap.selectCardModal?.getData('selectedCardId')
-                if (preCardId === delayScrolls[i].cardId) {
-                    this.scene.tweens.add({
-                        targets: preCard,
-                        x: preCard.x,
-                        y: preCard.y + 20,
-                        duration: 500, // 持續時間（毫秒）
-                        ease: 'Power2',
-                    })
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCard', null)
-                    this.mainInstanceMap.selectCardModal?.setData('selectedCardId', null)
-                    return
-                }
-                //點擊後向上移動10px
-                this.scene.tweens.add({
-                    targets: container,
-                    x: container.x,
-                    y: container.y - 20,
-                    duration: 500, // 持續時間（毫秒）
-                    ease: 'Power2',
-                })
-                // 判斷是裝備卡還是手牌卡
-                if (preCard) {
-                    if (preCardId?.includes('handCard')) {
-                        this.scene.tweens.add({
-                            targets: preCard,
-                            x: preCard.x,
-                            y: preCard.y + 20,
-                            duration: 500, // 持續時間（毫秒）
-                            ease: 'Power2',
-                        })
-                    } else {
-                        this.scene.tweens.add({
-                            targets: preCard.instance,
-                            x: preCard.instance.x,
-                            y: preCard.instance.y + 20,
-                            duration: 500, // 持續時間（毫秒）
-                            ease: 'Power2',
-                        })
-                        preCard.selected = false
-                    }
-                }
-                this.mainInstanceMap.selectCardModal?.setData('selectedCard', container)
                 // 送給後端的是實際的牌 id（過河拆橋 / 順手牽羊以 cardId 指定判定區的牌）
-                this.mainInstanceMap.selectCardModal?.setData(
-                    'selectedCardId',
-                    delayScrolls[i].cardId,
-                )
+                selectSingleCard(container, delayScrolls[i].cardId)
             })
             this.mainInstanceMap.selectCardModal?.add(container)
             this.mainInstanceMap.selectCardModal?.getData('cardInstance').push(container)
         }
         const modelText: Phaser.GameObjects.Text = this.mainInstanceMap.selectCardModal?.getAt(1)
-        // 預留卡牌選取時上移 20px 的空間，手牌與完整卡牌的頂端不同。
+        // 依手牌、小卡或完整卡牌的頂端預留提示文字空間。
         const messageBottom = handCardCount > 0 ? 50 : type === 'small' ? 130 : 85
         this.applyModalMessageLayout(
             modelText,

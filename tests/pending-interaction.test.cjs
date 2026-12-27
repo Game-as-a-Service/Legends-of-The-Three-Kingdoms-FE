@@ -500,6 +500,12 @@ function installRealSelectionModal(player) {
             fillRect() {
                 return this
             },
+            setFillStyle() {
+                return this
+            },
+            setStrokeStyle() {
+                return this
+            },
             setText(text) {
                 this.text = text
                 return this
