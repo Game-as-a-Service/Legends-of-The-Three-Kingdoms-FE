@@ -520,7 +520,8 @@ export default class MainPlayer extends Player {
             this.handleWuShengCardClick(card)
             return
         }
-        if (this.isKillLikeCard(card) && !this.canUseCardAsKill(card)) {
+        // 出殺次數只限制主動出殺；自己回合裡被問閃、桃時點到殺，不要說「已經出過一張殺」
+        if (!isReactiveEvent && this.isKillLikeCard(card) && !this.canUseCardAsKill(card)) {
             killLog('warn', '點擊殺被擋：canUseCardAsKill=false', this.getDebugSnapshot())
             this.showKillBlockedReason(
                 '不能出殺：本回合已經出過一張殺，除非使用諸葛連弩或特殊連續出殺效果。',

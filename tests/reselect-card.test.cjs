@@ -69,3 +69,21 @@ test('選好殺和目標後改點裝備：裝備打出，殺的目標和「確�
     assert.equal(player.mainInstanceMap.checkModal.alpha, 0)
     assert.equal(kill.played, false)
 })
+
+test('自己回合出過殺，之後被問閃：點到殺沒有作用，不會跳出「已經出過一張殺」', () => {
+    const { game, player } = setup()
+    game.gameData.round.showKill = true
+    player.event = 'AskDodgeEvent'
+    player.blocked = []
+    player.showKillBlockedReason = (message) => player.blocked.push(message)
+    const id = cardIdMatching((card) => card.name === '殺')
+    const kill = { id, name: '殺', played: false, instance: { ...modal(), x: 0, y: 515 }, playCard() {} }
+    player.handCards = [kill]
+    player.playCardHandler(kill)
+    assert.equal(player.blocked.length, 0)
+    assert.equal(player.selectedCard, null)
+
+    player.event = ''
+    player.playCardHandler(kill)
+    assert.match(player.blocked[0], /已經出過一張殺/)
+})
