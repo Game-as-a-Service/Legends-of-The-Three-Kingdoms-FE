@@ -280,3 +280,12 @@ test('借刀殺人：再點一次取消選牌，「確定」和提示一起收�
     assert.equal(player.mainInstanceMap.checkModal.alpha, 0)
     assert.equal(player.hintInstance.alpha, 0)
 })
+
+test('借刀殺人：諸葛亮用最後一張手牌出時，打出後就空城，不能指定自己', () => {
+    const { game, player, yangJun, tux } = makeLiveState()
+    player.general = { name: '諸葛亮' }
+    assert.equal(game.getBorrowedSwordAttackTargets(yangJun).length, 1)
+    player.handCards = [player.handCards[0]]
+    assert.equal(game.getBorrowedSwordAttackTargets(yangJun).length, 0)
+    assert.equal(game.getBorrowedSwordAttackTargets(tux).some((target) => target.id === player.id), false)
+})

@@ -2,7 +2,7 @@ import { Player, MainPlayer, Card, BattleScene } from './index'
 import { atkLine } from '../utils/drawing'
 import { killLog } from '../utils/killDebug'
 import { resolveHealthStatus, resolveRoleId } from '~/src/utils/seatHealth'
-import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
+import { hasKongCheng, isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
 import { isSnatchOrContentmentImmune, qianXunBlockedReason } from '~/src/utils/qianXun'
 import { playedCardEffectName } from '~/src/utils/conversionCard'
 import type {
@@ -1392,7 +1392,11 @@ export default class Game {
     // 出借刀者自己也可以（標準版 FAQ：借刀殺人的使用者可以指定自己為殺的目標）
     getBorrowedSwordAttackTargets = (borrowedPlayer: Player): Player[] =>
         this.getAliveSeats().filter(
-            (player) => player.id !== borrowedPlayer.id && this.canAttack(borrowedPlayer, player),
+            (player) =>
+                player.id !== borrowedPlayer.id &&
+                this.canAttack(borrowedPlayer, player) &&
+                // 借刀殺人是最後一張手牌時，諸葛亮打出後就空城，不能指定自己
+                !(player.id === this.me.id && hasKongCheng(player) && this.me.handCards.length <= 1),
         )
     // 可點選為 B 的角色：存活的其他角色、裝備區有武器
     canSelectAsBorrowedPlayer = (player: Player) =>
