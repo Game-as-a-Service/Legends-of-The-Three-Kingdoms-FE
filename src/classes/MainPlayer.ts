@@ -770,6 +770,18 @@ export default class MainPlayer extends Player {
         this.hintInstance?.setAlpha(0)
         this.arrangeCards()
     }
+    // 無懈可擊已經結算：收掉還開著的詢問，否則按「確定」或「取消」都會被後端拒絕
+    closeSettledWardPrompt = () => {
+        if (this.event !== 'AskPlayWardEvent') return
+        this.clearPendingEvent()
+        this.reactionType = ''
+        this.reactionMode = false
+        this.selectedCard = null
+        this.mainInstanceMap.checkModal?.setAlpha(0)
+        this.hintInstance?.setAlpha(0)
+        this.handCards.forEach((card) => card.instance.setAlpha(1))
+        this.arrangeCards()
+    }
     askDiscardCards = (discardCount: number) => {
         if (this.ignoreDeadInteraction('要求棄牌')) return
         this.cancelWuShengMode()

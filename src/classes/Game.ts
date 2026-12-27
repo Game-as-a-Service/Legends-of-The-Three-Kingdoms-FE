@@ -1201,6 +1201,8 @@ export default class Game {
         const onlySkipped =
             events.length > 0 && events.every(({ event }) => event === 'SkipWardEvent')
         if (!onlySkipped) this.waitingForWard = isAsking
+        // 無懈可擊已經結算，自己的詢問卻還開著（例如和別人同時送出，回應途中才收到詢問）→ 收掉
+        if (!onlySkipped && !isAsking) this.me?.closeSettledWardPrompt?.()
         return this.waitingForWard
     }
     // 現在能不能主動出牌、發動技能或結束回合
