@@ -921,6 +921,11 @@ export default class MainPlayer extends Player {
         return this.handCards.filter((card) => !card.played).length >= 2
     }
     handleWeaponClick = () => {
+        if (this.viperSpearMode && this.discardMode) {
+            // 選棄牌時沒有「取消」，再點一次武器就不用丈八蛇矛了
+            if (!this.hasOpenModal()) this.clearViperSpearState(this.isKillResponseEvent())
+            return
+        }
         if (!this.canTriggerViperSpear() || this.hasOpenModal()) return
         // 這回合不能再出殺了：馬上說明，不要等選好目標、棄兩張牌才被拒絕
         if (!this.isKillResponseEvent() && !this.canUseAnotherActiveKill()) {
@@ -954,6 +959,8 @@ export default class MainPlayer extends Player {
     }
     handleViperSpearTarget = (player: Player) => {
         if (!this.viperSpearMode || player.isOutofDistance) return
+        // 已經在選要棄的兩張牌：目標定了，再點到玩家不能取消，不然會變成對自己出殺
+        if (this.discardMode) return
         if (this.viperSpearTarget?.id === player.id) {
             player.setPlayerSelected(false)
             this.viperSpearTarget = null
@@ -972,10 +979,10 @@ export default class MainPlayer extends Player {
         if (this.hintInstance) {
             const hintText: Phaser.GameObjects.Text = this.hintInstance.getAt(0)
             if (this.isKillResponseEvent()) {
-                hintText?.setText('丈八蛇矛：請棄兩張牌，當作出殺')
+                hintText?.setText('丈八蛇矛：請棄兩張牌，當作出殺（再點武器可取消）')
             } else {
                 hintText?.setText(
-                    `丈八蛇矛：請棄兩張牌，對${this.viperSpearTarget!.general.name}出殺`,
+                    `丈八蛇矛：請棄兩張牌，對${this.viperSpearTarget!.general.name}出殺（再點武器可取消）`,
                 )
             }
             this.hintInstance.setAlpha(1)
