@@ -74,6 +74,19 @@ bun run preview
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
 
+## Card effect tooltips
+
+Keep the mouse stationary over a card for two seconds to show its Traditional
+Chinese effect summary. Moving the mouse immediately dismisses it, including
+movement within the same card; remaining still for another two seconds shows it
+again. Leaving, clicking, playing/discarding, hiding a modal, or shutting down the
+scene also clears the hint. Tooltips do not intercept clicks or reveal anonymous
+opponent hand cards. Hand cards, equipment, judgment cards, and known cards in
+selection dialogs share the same behavior.
+
+See the [standard-edition card effect table and rule sources](docs/card-effects.md).
+These summaries describe the rules; they do not change backend card resolution.
+
 ## Game sound control
 
 The “音效” switch at the top of the page is available in both the lobby and the

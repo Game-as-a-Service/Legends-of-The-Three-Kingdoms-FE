@@ -17,6 +17,7 @@ import { killLog } from '../utils/killDebug'
 import { isKillOrDuelImmune, kongChengBlockedReason } from '~/src/utils/kongCheng'
 import { isSnatchOrContentmentImmune, qianXunBlockedReason } from '~/src/utils/qianXun'
 import { isAxiosError } from 'axios'
+import { bindCardTooltip } from '~/src/utils/cardTooltip'
 
 const threeKingdomsCards: { [key in ThreeKingdomsCardIds]: ThreeKingdomsCard } =
     threeKingdomsCardsJson as { [key in ThreeKingdomsCardIds]: ThreeKingdomsCard }
@@ -784,6 +785,7 @@ export default class MainPlayer extends Player {
 
         const hitArea = this.scene.add.rectangle(100, 12, 160, 24, 0xffffff, 0.001)
         hitArea.setInteractive({ useHandCursor: true })
+        bindCardTooltip(this.scene, hitArea, weaponCard.name)
         hitArea.on('pointerover', () => {
             if (this.canTriggerViperSpear() || this.viperSpearMode) {
                 actionBorder.setAlpha(1)
@@ -2712,6 +2714,7 @@ export default class MainPlayer extends Player {
             border.strokeRoundedRect(16, -4, 168, 32, 8)
             const hitArea = this.scene.add.rectangle(100, 12, 160, 24, 0xffffff, 0.001)
             hitArea.setInteractive({ useHandCursor: true })
+            bindCardTooltip(this.scene, hitArea, threeKingdomsCards[cardId].name)
             hitArea.on('pointerdown', () => onSelect(cardId))
             equipmentInstance.add([highlight, border, hitArea])
             this.conversionEquipmentOverlays.push(highlight, border, hitArea)
@@ -4325,6 +4328,7 @@ export default class MainPlayer extends Player {
                 t.setOrigin(0.5)
                 const container = this.scene.add.container(0, 0, [r, t])
                 container.setSize(100, 40)
+                bindCardTooltip(this.scene, r, threeKingdomsCards[cardIds[i]].name)
                 r.setInteractive().on('pointerdown', () => {
                     const selectedCards = [
                         ...(this.mainInstanceMap.selectCardModal?.getData('selectedCards') || []),
@@ -4536,6 +4540,7 @@ export default class MainPlayer extends Player {
             t.setOrigin(0.5)
             const container = this.scene.add.container(0, 0, [r, t])
             container.setSize(100, 40)
+            bindCardTooltip(this.scene, r, delayScrolls[i].effectName)
             r.setInteractive().on('pointerdown', () => {
                 const preCard = this.mainInstanceMap.selectCardModal?.getData('selectedCard')
                 const preCardId = this.mainInstanceMap.selectCardModal?.getData('selectedCardId')

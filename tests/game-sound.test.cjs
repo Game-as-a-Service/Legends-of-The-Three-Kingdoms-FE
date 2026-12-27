@@ -254,6 +254,7 @@ test('card playback respects the scene mute flag without affecting animations', 
     const scene = makeScene()
     let plays = 0
     let animations = 0
+    let clearedHints = 0
     scene.tweens = { add() { animations++ } }
     const card = Object.create(Card.prototype)
     Object.assign(card, {
@@ -261,6 +262,7 @@ test('card playback respects the scene mute flag without affecting animations', 
         instance: {},
         audio: { play() { plays++ } },
         arrangeCards() {},
+        clearTooltip() { clearedHints++ },
     })
     card.playCard()
     assert.equal(plays, 0)
@@ -271,6 +273,7 @@ test('card playback respects the scene mute flag without affecting animations', 
     card.playCard()
     assert.equal(plays, 1)
     assert.equal(animations, 3)
+    assert.equal(clearedHints, 3)
 })
 
 test('sound switch renders accessible state and is outside lobby/demo conditions', () => {

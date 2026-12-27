@@ -1,6 +1,7 @@
 import threeKingdomsCards from '~/assets/cards.json'
 import { BattleScene } from './index'
 import { suits, ranks } from '~/src/utils/domain'
+import { bindCardTooltip } from '~/src/utils/cardTooltip'
 
 export default class Card {
     id: keyof typeof threeKingdomsCards
@@ -13,6 +14,7 @@ export default class Card {
     played: boolean = false
     selected: boolean = false
     arrangeCards = () => {}
+    private clearTooltip = () => {}
     // properties and methods go here
     constructor({
         cardId,
@@ -80,6 +82,7 @@ export default class Card {
         container.setPosition(baseX, baseY)
 
         rectangle.setInteractive()
+        this.clearTooltip = bindCardTooltip(scene, rectangle, card.name)
         rectangle.on('pointerdown', () => {
             this.playCardHandler(this)
             return
@@ -99,6 +102,7 @@ export default class Card {
     }
     updateLocation({ x, y }: { x: number; y: number }) {
         if (this.instance === null || this.scene === null) return
+        this.clearTooltip()
         this.scene.tweens.add({
             targets: this.instance,
             x: x,
@@ -110,6 +114,7 @@ export default class Card {
     playCard({ x = 400, y = 300 }: { x?: number; y?: number } = { x: 400, y: 300 }) {
         const instance = this.instance
         if (instance === null || this.scene === null) return
+        this.clearTooltip()
         if (this.audio && !this.scene.audioMute) this.audio.play()
         this.scene.tweens.add({
             targets: instance,
@@ -137,6 +142,7 @@ export default class Card {
     discardCard({ x = 400, y = 300 }: { x?: number; y?: number } = { x: 400, y: 300 }) {
         const instance = this.instance
         if (instance === null || this.scene === null) return
+        this.clearTooltip()
         this.scene.tweens.add({
             targets: instance,
             x: x,

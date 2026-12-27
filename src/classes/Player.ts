@@ -6,6 +6,7 @@ import { BattleScene } from './index'
 import Game from './Game'
 import weaponFeaturesJson from '~/assets/weaponFeatures.json'
 import type { HealthStatus } from '~/src/utils/seatHealth'
+import { bindCardTooltip } from '~/src/utils/cardTooltip'
 const weaponFeatures: { [key: string]: WeaponFeature } = weaponFeaturesJson
 export default class Player {
     id: string
@@ -381,6 +382,9 @@ export default class Player {
     }
     initEquipmentInstance(weapon: any) {
         const equipmentContainer1 = this.scene.add.container(0, 0)
+        const hitArea = this.scene.add.rectangle(100, 12, 160, 24, 0xffffff, 0.001)
+        hitArea.setInteractive().on('pointerdown', () => this.handleClickPlayer(this))
+        bindCardTooltip(this.scene, hitArea, weapon.name)
         const weaponRankText = this.scene.add.text(24, 4, `${weapon.rank}`, {
             fontSize: '16px',
             color: suits[weapon.suit].color,
@@ -401,7 +405,14 @@ export default class Player {
             actionBorder.lineStyle(2, 0xd4a017, 1)
             actionBorder.strokeRoundedRect(18, -2, 164, 28, 6)
         }
-        equipmentContainer1.add([weaponRankText, weaponSuitText, weaponText, border, actionBorder])
+        equipmentContainer1.add([
+            hitArea,
+            weaponRankText,
+            weaponSuitText,
+            weaponText,
+            border,
+            actionBorder,
+        ])
         return equipmentContainer1
     }
     initHpInstance(nowHp: number = 5, maxHp: number = 5) {
@@ -475,6 +486,8 @@ export default class Player {
                 },
             )
             delayScrollText.setOrigin(0.5)
+            delayScrollText.setInteractive().on('pointerdown', () => this.handleClickPlayer(this))
+            bindCardTooltip(this.scene, delayScrollText, delayScrolls[i].effectName)
             delayScrollsContainer.add(delayScrollText)
         }
         return delayScrollsContainer
