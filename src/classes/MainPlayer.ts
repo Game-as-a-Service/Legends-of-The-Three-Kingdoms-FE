@@ -549,6 +549,10 @@ export default class MainPlayer extends Player {
         if (this.viperSpearMode) {
             return
         }
+        if (card.name === '桃' && this.selectedCard !== card && this.isAtFullHp()) {
+            this.showKillBlockedReason('體力已滿，不能使用桃。')
+            return
+        }
         if (
             card.name === '殺' ||
             card.name === '過河拆橋' ||
@@ -866,6 +870,11 @@ export default class MainPlayer extends Player {
         if (!weaponCardId || weaponCardId === excludedEquipmentId) return false
         const weaponCard = threeKingdomsCards[weaponCardId]
         return weaponCard?.name === '諸葛連弩'
+    }
+    // 體力上限和血量顯示用同一個算法（主公 +1）；還沒有武將資料時不擋
+    isAtFullHp = () => {
+        if (!this.general?.hp) return false
+        return this.hp >= this.general.hp + (this.roleId === 'Monarch' ? 1 : 0)
     }
     // 咆哮（張飛）：鎖定技，出牌階段使用殺無次數限制
     hasPaoXiaoSkill() {
