@@ -63,6 +63,8 @@ export default class MainPlayer extends Player {
     qiXiMode: boolean = false
     qiXiButton?: Phaser.GameObjects.Container
     qiXiSubmission: object | null = null
+    // 國色、龍膽已送出、還在等後端回應
+    conversionSubmitting: boolean = false
     playerPick: {
         candidates: Player[]
         selected: Player | null
@@ -2212,6 +2214,7 @@ export default class MainPlayer extends Player {
     }
     handleCheckClick = () => {
         if (this.ignoreDeadInteraction('確認出牌')) return
+        if (this.conversionSubmitting) return
         const cardBefore = this.selectedCard
         const blockedBefore = this.blockedReasonCount
         const eventBefore = this.event
@@ -2228,7 +2231,11 @@ export default class MainPlayer extends Player {
         if (
             cardBefore &&
             this.selectedCard === cardBefore &&
-            this.blockedReasonCount === blockedBefore
+            this.blockedReasonCount === blockedBefore &&
+            // 武聖、奇襲、國色、龍膽等後端回應後才收起牌，這時已經送出，不是沒動作
+            !this.wuShengSubmission &&
+            !this.qiXiSubmission &&
+            !this.conversionSubmitting
         ) {
             killLog('error', '確定 被點擊但沒有任何動作(靜默失敗)', snapshot)
         }
@@ -2314,11 +2321,11 @@ export default class MainPlayer extends Player {
             return
         }
         if (this.guoSeMode && (this.selectedCard || this.selectedConversionEquipmentId)) {
-            this.submitGuoSe()
+            void this.submitConversion(this.submitGuoSe)
             return
         }
         if (this.selectedCard && this.isLongDanConvertedCard(this.selectedCard)) {
-            this.submitLongDan()
+            void this.submitConversion(this.submitLongDan)
             return
         }
         if (this.selectedCard?.name === '殺' && !this.canUseCardAsKill(this.selectedCard)) {
@@ -2900,6 +2907,15 @@ export default class MainPlayer extends Player {
         if (this.qiXiMode) this.updateQiXiTargets()
         if (this.guoSeMode) this.game?.refreshSnatchOrContentmentTargetSelection()
         this.mainInstanceMap.checkModal?.setAlpha(1)
+    }
+    // 等後端回應的期間不能再送一次，否則連按「確定」會送出兩次，第二次被拒絕還跳出錯誤
+    submitConversion = async (submit: () => Promise<void>) => {
+        this.conversionSubmitting = true
+        try {
+            await submit()
+        } finally {
+            this.conversionSubmitting = false
+        }
     }
     submitGuoSe = async () => {
         const card = this.selectedCard
