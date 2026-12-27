@@ -436,6 +436,8 @@ export default class MainPlayer extends Player {
     isWaitingForOthers = () => !this.event && this.game?.canActOnMyTurn?.() === false
     playCardHandler = (card: Card) => {
         if (this.ignoreDeadInteraction('選取手牌')) return
+        // 已經打出去的牌還在播動畫，再點到它不能算再出一次
+        if (card.played) return
         if (this.wuShengSubmission) return
         // console.log(
         //     'playCardHandler',
