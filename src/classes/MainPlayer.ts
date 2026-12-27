@@ -384,6 +384,18 @@ export default class MainPlayer extends Player {
         card.arrangeCards = this.arrangeCards
         console.log('addHandCard', cardId, this.handCards.length)
     }
+    // 操作被後端拒絕：手牌照後端最後給的資料重建（打出去的牌要回到手上）
+    restoreHandCards = () => {
+        const cardIds = this.hand.cardIds as ThreeKingdomsCardIds[]
+        const shown = this.handCards.filter((card) => !card.played)
+        if (shown.map((card) => card.id).join() === cardIds.join()) return
+        this.selectedCard = null
+        this.discardCards = []
+        shown.forEach((card) => card.instance.destroy())
+        this.handCards = []
+        cardIds.forEach((cardId) => this.addHandCard(cardId))
+        this.arrangeCards()
+    }
     // 選中的牌維持抬高；選牌中或棄牌中也要排，否則新摸到的牌會停在畫面外（x=1000）點不到
     arrangeCards = () => {
         const cardY = (card: Card) => (card.selected || card === this.selectedCard ? 495 : 515)

@@ -63,6 +63,15 @@ const interactionReceivers: Readonly<Record<string, string>> = {
 //     const res = await api.post(`/api/games/${gameId}/player:discardCards`, params)
 //     console.log(res)
 // }
+// 這些請求由 MainPlayer.submitPendingEventResponse 送出，失敗時會自己提示並重開詢問
+const selfReportedRequests = new Set([
+    'useEquipmentEffect',
+    'activateYinYangSwords',
+    'useYinYangSwordsEffect',
+    'useGreenDragonCrescentBladeEffect',
+    'useStonePiercingAxeEffect',
+    'useJianXiongEffect',
+])
 export default class Game {
     seats: Player[] = []
     hand: { tableCenter: any; handCards: Card[] } = {
@@ -113,7 +122,7 @@ export default class Game {
     }
     constructor(gameData: any, scene: BattleScene, api: any) {
         this.scene = scene
-        this.api = api
+        this.api = this.watchRejectedRequests(api)
         this.seats = gameData.seats.map((player: any, index: number) => {
             const playerInstance = new Player({
                 ...player,
@@ -142,6 +151,34 @@ export default class Game {
         this.hintInstance = hintContainer
         this.gameData = gameData
         this.refreshSeatHealth([...(gameData.seats || []), gameData.me], gameData)
+    }
+    // 出牌時牌先從手上飛走才收到後端回覆。後端拒絕的話：說明原因、把牌還回手上、重新開啟還沒回應的詢問；
+    // 否則牌會從畫面上消失，詢問視窗也關了，玩家沒有按鈕可以繼續
+    private watchRejectedRequests(api: any) {
+        return new Proxy(api, {
+            get: (target, name) => {
+                const request = target[name]
+                if (typeof request !== 'function') return request
+                return (...args: unknown[]) => {
+                    const response = request.apply(target, args)
+                    response?.catch?.((error: any) => this.handleRejectedRequest(String(name), error))
+                    return response
+                }
+            },
+        })
+    }
+    handleRejectedRequest = (name: string, error: any) => {
+        if (!this.me || this.me.isDead?.()) return
+        this.me.restoreHandCards()
+        if (selfReportedRequests.has(name)) return
+        const pendingAsk = this.latestEventBatch.find((event) => this.isEventAskingMe(event))
+        // 主動發動的技能（制衡、反間…）與詢問還開著的（武聖、龍膽回應）各自會顯示失敗原因
+        if (name === 'useSkillEffect' && (!pendingAsk || this.me.event)) return
+        const reason = error?.response?.data?.message || error?.message || String(error)
+        this.me.showResponseFailureNotice(`這個操作沒有成功：${reason}`)
+        if (pendingAsk && !this.me.event && !this.me.discardMode) {
+            void this.eventHandler(pendingAsk, this.latestEventBatch)
+        }
     }
     findSeatPlayer = (playerId: string): Player | undefined =>
         this.me?.id === playerId ? this.me : this.seats.find((player) => player.id === playerId)
