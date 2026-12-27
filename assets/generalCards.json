@@ -11,7 +11,7 @@
     "SHU008": { "name": "黃忠", "hp": 4, "camp": "蜀", "id": "SHU008", "gender": "male" },
     "SHU009": { "name": "魏延", "hp": 4, "camp": "蜀", "id": "SHU009", "gender": "male" },
     "WEI002": { "name": "司馬懿", "hp": 3, "camp": "魏", "id": "WEI002", "gender": "male" },
-    "WEI003": { "name": "夏侯敦", "hp": 4, "camp": "魏", "id": "WEI003", "gender": "male" },
+    "WEI003": { "name": "夏侯惇", "hp": 4, "camp": "魏", "id": "WEI003", "gender": "male" },
     "WEI005": { "name": "許褚", "hp": 4, "camp": "魏", "id": "WEI005", "gender": "male" },
     "WEI006": { "name": "郭嘉", "hp": 3, "camp": "魏", "id": "WEI006", "gender": "male" },
     "WEI007": { "name": "甄姬", "hp": 3, "camp": "魏", "id": "WEI007", "gender": "female" },
