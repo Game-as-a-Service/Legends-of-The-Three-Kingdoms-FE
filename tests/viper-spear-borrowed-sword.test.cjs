@@ -108,3 +108,50 @@ test('武聖回應借刀殺人：targetPlayerId 同樣送 attackTargetPlayerId�
     assert.equal(calls[0][0], 'useSkillEffect')
     assert.equal(calls[0][1].targetPlayerId, 'C')
 })
+
+test('丈八蛇矛：這回合已經出過殺 → 一點武器就說明，不會進入選目標；張飛不受限制', () => {
+    const { game, player } = makeViperSpearPlayer()
+    Object.assign(game.gameData.round, { currentRoundPlayer: 'me', showKill: true })
+    player.event = ''
+    player.blocked = []
+    player.showKillBlockedReason = (message) => player.blocked.push(message)
+    player.handleWeaponClick()
+    assert.equal(player.viperSpearMode, false)
+    assert.match(player.blocked[0] ?? '', /已經出過一張殺/)
+
+    player.general = { name: '張飛' }
+    player.seats = []
+    player.handleWeaponClick()
+    assert.equal(player.viperSpearMode, true)
+})
+
+test('丈八蛇矛：選棄牌時再點到目標不會取消目標，殺照樣送給原本的人', () => {
+    const { game, player, calls } = makeViperSpearPlayer()
+    game.gameData.round.currentRoundPlayer = 'me'
+    player.event = ''
+    const target = { id: 'C', general: { name: '夏侯惇' }, isOutofDistance: false, instance: { x: 0, y: 0 }, setPlayerSelected() {} }
+    player.viperSpearMode = true
+    player.viperSpearTarget = null
+    player.handleViperSpearTarget(target)
+    player.startViperSpearDiscard()
+    player.handleViperSpearTarget(target)
+    player.handCards.forEach((card) => player.playCardHandler(card))
+    player.submitViperSpearKill()
+    assert.equal(calls[0][1].targetPlayerId, 'C')
+})
+
+test('丈八蛇矛：選棄牌時再點一次武器就取消，牌留在手上', () => {
+    const { game, player, calls } = makeViperSpearPlayer()
+    game.gameData.round.currentRoundPlayer = 'me'
+    player.event = ''
+    player.viperSpearMode = true
+    player.viperSpearTarget = { id: 'C', general: { name: '夏侯惇' }, setPlayerSelected() {} }
+    player.startViperSpearDiscard()
+    player.playCardHandler(player.handCards[0])
+    player.handleWeaponClick()
+    assert.equal(player.viperSpearMode, false)
+    assert.equal(player.discardMode, false)
+    assert.equal(player.discardCards.length, 0)
+    assert.equal(player.handCards.some((card) => card.selected || card.played), false)
+    assert.equal(calls.length, 0)
+})
