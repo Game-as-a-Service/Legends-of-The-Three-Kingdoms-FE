@@ -4214,7 +4214,8 @@ export default class MainPlayer extends Player {
             noButton,
         ])
         popupContainer.setSize(600, 400)
-        popupContainer.setDepth(1000)
+        // 比確認視窗低一層：在選牌框裡按錯時，提示要蓋在上面，才看得到、按得到「知道了」
+        popupContainer.setDepth(999)
         popupContainer.setAlpha(0)
         popupContainer.setData('selectedCard', null)
         popupContainer.setData('cards', [])
