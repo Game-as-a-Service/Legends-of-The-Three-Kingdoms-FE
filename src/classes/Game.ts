@@ -1132,6 +1132,12 @@ export default class Game {
         myCards.forEach((cardId) => this.me.addHandCard(cardId))
         this.me.arrangeCards()
     }
+    // 同一個頁面開始下一局：把這一局留在畫面上的東西清掉
+    destroy = () => {
+        this.scene.tweens.killAll()
+        // 要逐一 destroy：children.removeAll 只是不再畫出來，看不見的按鈕仍然點得到
+        ;[...this.scene.children.list].forEach((object) => object.destroy())
+    }
     updatePlayerData = (players: any[]) => {
         players.forEach((player) => {
             const targetPlayer = this.seats.find((p) => p.id === player.id)

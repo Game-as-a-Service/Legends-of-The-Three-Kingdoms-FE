@@ -409,6 +409,15 @@ onMounted(() => {
                         return
                     }
                     if (res.event === 'createGameEvent') {
+                        // 上一局打完沒有重新整理：先清掉上一局。
+                        // 否則「遊戲結束」會一直蓋在畫面上，也會先看到上一局的武將，搶在主公之前選錯
+                        myGame.value?.destroy()
+                        myGame.value = null
+                        players.value = []
+                        chooseGeneralCards.value = []
+                        round.value = {}
+                        hasPendingAsk.value = false
+                        isWaitingForWard.value = false
                         seats.value = res.data.seats
                         syncSelectedPlayersFromGameData(res.data)
                         gameProcess.value = 'initial'
@@ -667,14 +676,17 @@ const monarchChooseGeneral = async (generalId) => {
 }
 const selectGeneral = async (generalId) => {
     gameProcess.value = 'selectGeneralEnd'
-    if (me.value.roleId === 'MONARCH') {
-        monarchChooseGeneral(generalId)
-        return
+    try {
+        if (me.value.roleId === 'MONARCH') {
+            await monarchChooseGeneral(generalId)
+            return
+        }
+        await api.selectGeneral(gameId.value, { playerId: playerId.value, generalId })
+    } catch (error) {
+        // 沒有選成功：武將要再顯示出來，不然就沒得選了
+        gameProcess.value = 'initial'
+        throw error
     }
-    const params = { playerId: playerId.value, generalId }
-    const res = await api.selectGeneral(gameId.value, params)
-    // const res = await api.post(`/api/games/${gameId.value}/player:otherChooseGeneral`, params)
-    // console.log(res)
 }
 const chooseGeneralCardsMap = computed(() => {
     return chooseGeneralCards.value.map((cardId) => {
