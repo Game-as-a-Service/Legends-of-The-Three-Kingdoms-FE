@@ -269,3 +269,14 @@ test('借刀殺人：黃蓋攻擊範圍內沒人 → 選黃蓋時提示「無法
         assert.deepEqual(ids(game.selectTargetPlayers), ['Tux'])
         assertHandVisible(player, [BORROWED_SWORD_ID, ...peachIds])
     }))
+
+test('借刀殺人：再點一次取消選牌，「確定」和提示一起收掉', () => {
+    const { player } = makeLiveState()
+    const borrowedSword = player.handCards[0]
+    player.playCardHandler(borrowedSword)
+    assert.equal(player.mainInstanceMap.checkModal.alpha, 1)
+    player.playCardHandler(borrowedSword)
+    assert.equal(player.selectedCard, null)
+    assert.equal(player.mainInstanceMap.checkModal.alpha, 0)
+    assert.equal(player.hintInstance.alpha, 0)
+})
