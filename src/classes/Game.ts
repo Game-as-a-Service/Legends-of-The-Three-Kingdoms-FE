@@ -86,6 +86,8 @@ export default class Game {
             showKill: false,
         },
     }
+    // 過河拆橋、順手牽羊已送出，還在等後端回應
+    targetAreaScrollSubmitting: boolean = false
     hintInstance!: Phaser.GameObjects.Container
     api: any
     selectTargetPlayers: Player[] = []
@@ -581,7 +583,8 @@ export default class Game {
     playTargetAreaScroll = async (targetPlayerId: string) => {
         this.assertCanAct([targetPlayerId])
         const card = this.me.selectedCard
-        if (!card) return
+        // 等回應的期間再點到玩家不能再送一次，不然第二次會被拒絕並跳出錯誤
+        if (!card || this.targetAreaScrollSubmitting) return
         const targetPlayer = this.findSeatPlayer(targetPlayerId)
         if (
             card.name === '順手牽羊' &&
@@ -597,7 +600,12 @@ export default class Game {
             cardId: card.id,
             playType: 'active', //skip
         }
-        await this.api.playCard(this.gameId, params)
+        this.targetAreaScrollSubmitting = true
+        try {
+            await this.api.playCard(this.gameId, params)
+        } finally {
+            this.targetAreaScrollSubmitting = false
+        }
         this.assertCanAct([targetPlayerId])
         const player = this.seats.find((player) => player.id === targetPlayerId)
         if (player === undefined) return
