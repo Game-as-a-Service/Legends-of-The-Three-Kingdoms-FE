@@ -143,6 +143,8 @@ const connectedPlayersLabel = computed(() => {
     return playerIds.filter((id) => connectedPlayers.value.includes(id))
 })
 const round = ref({})
+// 最新一批事件是否有詢問自己、還沒回應的事件（剛烈、求桃等）；後端在回應完成前不接受結束回合
+const hasPendingAsk = ref(false)
 const cardNames = Object.values(threeKingdomsCards).map((card) => card.name)
 const uniqeCardNames = [...new Set(cardNames)]
 const initDemo = () => {
@@ -319,6 +321,9 @@ onMounted(() => {
                     if (res.events) {
                         if (res.data) {
                             myGame.value.updateGameData(res.data)
+                            hasPendingAsk.value = res.events.some((event) =>
+                                myGame.value.isEventAskingMe(event),
+                            )
                             ////**********/
                             const gameData = res.data
                             if (gameData.round) {
@@ -686,10 +691,9 @@ const finishAction = () => {
 }
 const getTimeString = () => {
     const date = new Date()
-    const hours = date.getHours()
-    const minutes = date.getMinutes()
-    const seconds = date.getSeconds()
-    return `${hours}:${minutes}:${seconds}`
+    return [date.getHours(), date.getMinutes(), date.getSeconds()]
+        .map((value) => String(value).padStart(2, '0'))
+        .join(':')
 }
 const discardCard = () => {
     myGame.value.me.askDiscardCards(2)
@@ -896,7 +900,8 @@ onBeforeUnmount(() => {
                                 isConnected &&
                                 startGameFlag &&
                                 round.currentRoundPlayer === playerId &&
-                                round.activePlayer === playerId
+                                round.activePlayer === playerId &&
+                                !hasPendingAsk
                             "
                             @click="finishAction"
                             type="button"
