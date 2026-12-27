@@ -339,12 +339,13 @@ export default class Player {
                 this.grayscaleFx = null
             }
             if (status === 'DYING') {
-                const label = this.scene.add.text(0, 20, '瀕死', {
-                    fontSize: '24px',
+                // 放在武將名右邊的空位（三個字的武將名到 x 60 為止），不蓋住下方的裝備
+                const label = this.scene.add.text(80, -44, '瀕死', {
+                    fontSize: '17px',
                     fontStyle: 'bold',
                     color: '#ffffff',
                     backgroundColor: '#dc2626',
-                    padding: { x: 8, y: 2 },
+                    padding: { x: 2, y: 4 },
                 })
                 label.setOrigin(0.5)
                 label.setAlpha(0.9)

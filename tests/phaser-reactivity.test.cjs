@@ -158,3 +158,21 @@ test('component refs still notify replacements without proxying nested instances
         stop()
     }
 })
+
+test('「瀕死」標籤不蓋住武將名、身分和裝備', () => {
+    const { player } = deathScene({ game: ref(null), myGame: ref(null), myScene: ref(null) })
+    let box = null
+    player.scene.add.text = (x, y, content, style) => {
+        const size = parseInt(style.fontSize)
+        const halfWidth = (size * content.length) / 2 + style.padding.x
+        const halfHeight = size / 2 + style.padding.y
+        box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight }
+        return { setOrigin() {}, setAlpha() {} }
+    }
+    player.setHealthStatus('DYING')
+    assert.ok(player.instanceMap.healthStatus)
+    assert.ok(box.bottom <= 4, '裝備列從 y 4 開始')
+    assert.ok(box.top >= -70, '身分徽章到 y -70 為止')
+    assert.ok(box.left >= 60, '三個字的武將名到 x 60 為止')
+    assert.ok(box.right <= 100, '不超出卡片')
+})
