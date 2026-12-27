@@ -3051,6 +3051,12 @@ export default class MainPlayer extends Player {
             },
         })
     }
+    // 每回合限一次的技能（制衡、反間、結姻）已經用過：說明原因，不讓玩家選完牌才被後端拒絕
+    isSkillUsedThisTurn = (skillName: string) => {
+        if (!this.game?.skillsUsedThisTurn?.has(skillName)) return false
+        this.showKillBlockedReason(`${skillName}每回合限發動一次，這回合已經用過了。`)
+        return true
+    }
     isFanJianAvailable = () => {
         return this.general?.name === '周瑜' || this.generalId === 'WU005'
     }
@@ -3076,6 +3082,7 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
         }
+        if (this.isSkillUsedThisTurn('反間')) return
         const handCardIds = (this.hand.cardIds as ThreeKingdomsCardIds[]).filter(Boolean)
         const candidates = this.seats.filter((player) => player.hp > 0)
         if (handCardIds.length === 0 || candidates.length === 0) {
@@ -3169,6 +3176,7 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
         }
+        if (this.isSkillUsedThisTurn('結姻')) return
         const handCardIds = (this.hand.cardIds as ThreeKingdomsCardIds[]).filter(Boolean)
         if (handCardIds.length < 2) {
             this.showKillBlockedReason('你的手牌不足 2 張，無法發動結姻。')
@@ -3268,6 +3276,7 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
         }
+        if (this.isSkillUsedThisTurn('制衡')) return
         const cardIds = [
             ...new Set(
                 [...(this.hand.cardIds as ThreeKingdomsCardIds[]), ...this.equipments].filter(
@@ -3400,6 +3409,10 @@ export default class MainPlayer extends Player {
             this.playerPick
         ) {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
+            return
+        }
+        if (!this.canUseAnotherActiveKill()) {
+            this.showKillBlockedReason('本回合已經出過殺，不能再發動激將。')
             return
         }
         const getCandidates = () =>

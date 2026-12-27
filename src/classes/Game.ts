@@ -72,6 +72,8 @@ const selfReportedRequests = new Set([
     'useStonePiercingAxeEffect',
     'useJianXiongEffect',
 ])
+// 每回合限發動一次的主動技
+const ONCE_PER_TURN_SKILLS = ['制衡', '反間', '結姻']
 export default class Game {
     seats: Player[] = []
     hand: { tableCenter: any; handCards: Card[] } = {
@@ -101,6 +103,8 @@ export default class Game {
     latestEventBatch: InteractionEvent[] = []
     // 正在等其他玩家決定要不要出無懈可擊；這時 activePlayer 仍可能是自己，但後端不接受出牌或結束回合
     waitingForWard: boolean = false
+    // 自己這回合已經用過的「每回合限一次」技能
+    skillsUsedThisTurn = new Set<string>()
     // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
     settledRoles: Record<string, string> = {}
     private assertCanAct(targetPlayerIds: string[] = []) {
@@ -615,7 +619,15 @@ export default class Game {
             targetPlayerId,
             ...(targetPlayerIds ? { targetPlayerIds } : {}),
         }
-        return this.api.useSkillEffect(this.gameId, params)
+        const request = this.api.useSkillEffect(this.gameId, params)
+        if (choice === 'ACCEPT' && ONCE_PER_TURN_SKILLS.includes(skillName)) {
+            // 後端接受才算用過；失敗由呼叫端處理
+            Promise.resolve(request).then(
+                () => this.skillsUsedThisTurn.add(skillName),
+                () => {},
+            )
+        }
+        return request
     }
     // 出過河拆橋／順手牽羊（只出牌；要拆／拿哪張牌等後端生效詢問再選）
     playTargetAreaScroll = async (targetPlayerId: string) => {
@@ -1208,6 +1220,8 @@ export default class Game {
         //     }
         // }
         this.gameData = gameData
+        // 輪到別人的回合 → 每回合限一次的技能重新計算
+        if (gameData.round?.currentRoundPlayer !== this.me.id) this.skillsUsedThisTurn.clear()
     }
     // 分派詢問與清理安全網共用同一份接收者判斷。
     isEventAskingMe = (event: InteractionEvent | null | undefined): boolean => {
