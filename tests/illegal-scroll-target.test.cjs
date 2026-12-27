@@ -39,7 +39,7 @@ function setup(cardId, seat) {
 }
 
 const rejected = [
-    ['順手牽羊', '沒有手牌和裝備的人', SNATCH, { delayScrolls: [lightningScroll] }, /沒有手牌和裝備/],
+    ['順手牽羊', '沒有任何牌的人', SNATCH, {}, /沒有任何牌/],
     ['過河拆橋', '沒有任何牌的人', DISMANTLE, {}, /沒有任何牌/],
     ['樂不思蜀', '判定區已經有樂不思蜀的人', CONTENTMENT, { hand: { size: 2 }, delayScrolls: [contentmentScroll] }, /已經有樂不思蜀/],
 ]
@@ -57,6 +57,7 @@ for (const [name, label, cardId, seat, reason] of rejected) {
 
 const allowed = [
     ['順手牽羊', SNATCH, { hand: { size: 1 } }],
+    ['順手牽羊（只有判定區有牌）', SNATCH, { delayScrolls: [lightningScroll] }],
     ['過河拆橋', DISMANTLE, { delayScrolls: [lightningScroll] }],
     ['樂不思蜀', CONTENTMENT, { delayScrolls: [lightningScroll] }],
 ]

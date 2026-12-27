@@ -1291,11 +1291,12 @@ export default class Game {
         ) {
             return `${targetName}的判定區已經有樂不思蜀，不能再放一張。`
         }
-        if (scrollName === '順手牽羊' && !hasHandOrEquipment) {
-            return `${targetName}沒有手牌和裝備，不能對其使用順手牽羊。`
-        }
-        if (scrollName === '過河拆橋' && !hasHandOrEquipment && delayScrolls.length === 0) {
-            return `${targetName}沒有任何牌，不能對其使用過河拆橋。`
+        if (
+            (scrollName === '順手牽羊' || scrollName === '過河拆橋') &&
+            !hasHandOrEquipment &&
+            delayScrolls.length === 0
+        ) {
+            return `${targetName}沒有任何牌，不能對其使用${scrollName}。`
         }
         return ''
     }
