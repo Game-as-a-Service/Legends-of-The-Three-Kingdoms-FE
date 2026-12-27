@@ -108,3 +108,19 @@ test('武聖回應借刀殺人：targetPlayerId 同樣送 attackTargetPlayerId�
     assert.equal(calls[0][0], 'useSkillEffect')
     assert.equal(calls[0][1].targetPlayerId, 'C')
 })
+
+test('丈八蛇矛：這回合已經出過殺 → 一點武器就說明，不會進入選目標；張飛不受限制', () => {
+    const { game, player } = makeViperSpearPlayer()
+    Object.assign(game.gameData.round, { currentRoundPlayer: 'me', showKill: true })
+    player.event = ''
+    player.blocked = []
+    player.showKillBlockedReason = (message) => player.blocked.push(message)
+    player.handleWeaponClick()
+    assert.equal(player.viperSpearMode, false)
+    assert.match(player.blocked[0] ?? '', /已經出過一張殺/)
+
+    player.general = { name: '張飛' }
+    player.seats = []
+    player.handleWeaponClick()
+    assert.equal(player.viperSpearMode, true)
+})
