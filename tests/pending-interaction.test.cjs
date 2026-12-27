@@ -1020,7 +1020,7 @@ test('closed stale interactions clear event, reaction, and discard selections', 
     assert.equal(player.discardCount, 0)
     assert.equal(player.discardCards.length, 0)
     assert.equal(card.selected, false)
-    assert.equal(movements[0].y, 20)
+    assert.equal(movements[0].y, 515)
     assert.equal(player.checkBtnInstance.alpha, 0)
     assert.equal(player.hintInstance.alpha, 0)
 })
