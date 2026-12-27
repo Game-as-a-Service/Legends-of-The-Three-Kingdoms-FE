@@ -267,6 +267,11 @@ export default class Game {
             this.me.updateKillTargetSelectionHint(this.selectTargetPlayers.length, 3, true)
             return true
         }
+        // 自己不能當目標；只有技能選人（青囊）和借刀殺人的「受攻擊者」可以是自己
+        const canPickSelf =
+            this.me.playerPick ||
+            (this.me.selectedCard?.name === '借刀殺人' && this.selectTargetPlayers.length > 0)
+        if (player.id === this.me.id && !canPickSelf) return
         if (this.isSelectingKillOrDuelTarget()) {
             if (this.me.wuShengSubmission) return
             this.refreshKillOrDuelTargetSelection()
