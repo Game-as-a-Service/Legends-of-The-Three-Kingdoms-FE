@@ -283,6 +283,11 @@ export default class Game {
                 return
             }
         }
+        const scrollBlockedReason = this.scrollTargetBlockedReason(player)
+        if (scrollBlockedReason) {
+            this.me.showKillBlockedReason(scrollBlockedReason)
+            return
+        }
         if (this.me.playerPick) {
             this.me.handlePlayerPickClick(player)
             return
@@ -1271,6 +1276,30 @@ export default class Game {
         if (me.guoSeMode) return !!(me.selectedCard || me.selectedConversionEquipmentId)
         return me.selectedCard?.name === '順手牽羊' || me.selectedCard?.name === '樂不思蜀'
     }
+    // 一定會被後端拒絕的錦囊目標：先說明原因，不讓牌打出去再退回來
+    scrollTargetBlockedReason = (player: Player): string => {
+        const me = this.me
+        if (me.event || me.playerPick || me.qiXiMode || me.wuShengMode) return ''
+        if (me.guoSeMode && !me.selectedCard && !me.selectedConversionEquipmentId) return ''
+        const scrollName = me.guoSeMode ? '樂不思蜀' : me.selectedCard?.name
+        const targetName = player.general?.name || player.id
+        const delayScrolls = player.delayScrolls || []
+        const hasHandOrEquipment = player.hand?.size !== 0 || !!player.equipments?.some(Boolean)
+        if (
+            scrollName === '樂不思蜀' &&
+            delayScrolls.some((scroll) => scroll.effectName === '樂不思蜀')
+        ) {
+            return `${targetName}的判定區已經有樂不思蜀，不能再放一張。`
+        }
+        if (
+            (scrollName === '順手牽羊' || scrollName === '過河拆橋') &&
+            !hasHandOrEquipment &&
+            delayScrolls.length === 0
+        ) {
+            return `${targetName}沒有任何牌，不能對其使用${scrollName}。`
+        }
+        return ''
+    }
     refreshSnatchOrContentmentTargetSelection = () => {
         if (!this.isSelectingSnatchOrContentmentTarget()) return
         const isSnatch = !this.me.guoSeMode && this.me.selectedCard?.name === '順手牽羊'
@@ -1279,9 +1308,10 @@ export default class Game {
                 isSnatch
                     ? player.id === this.me.id ||
                           isSnatchOrContentmentImmune(player) ||
+                          !!this.scrollTargetBlockedReason(player) ||
                           // 奇才（黃月英）：順手牽羊無距離限制，只排除陣亡者
                           (this.me.hasQiCaiSkill?.() ? player.hp <= 0 : !this.canSnatch(this.me, player))
-                    : isSnatchOrContentmentImmune(player),
+                    : isSnatchOrContentmentImmune(player) || !!this.scrollTargetBlockedReason(player),
             ),
         )
     }
