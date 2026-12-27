@@ -74,3 +74,28 @@ test('結束回合：正在等別人決定要不要出無懈可擊時不顯示',
 test('結束回合：還在判定階段時不顯示', () => {
     assert.equal(isShown([], { roundPhase: 'Judgement' }), false)
 })
+
+test('按結束回合後、回應回來之前又選了牌：輪到別人時收掉，點玩家不會送出', async () => {
+    const { assert, makePlayer, makeGame, modal, cardData, cardIdMatching } = require('./helpers/harness.cjs')
+    const game = makeGame()
+    const sent = []
+    game.api = { playCard: async (_id, params) => sent.push(params) }
+    const round = { roundPhase: 'Action', currentRoundPlayer: 'me', activePlayer: 'me', showKill: false }
+    game.gameData.round = round
+    const player = makePlayer(game)
+    game.me = player
+    player.hintInstance = { ...modal(), getAt: () => ({ setText() {} }) }
+    player.scene.tweens = { add() {} }
+    player.hasHorseSkill = () => false
+    const seat = { id: 'b', hp: 3, general: { name: '甘寧' }, hand: { size: 2 }, equipments: [], delayScrolls: [], isOutofDistance: false, isDead: () => false, setPlayerSelected() {}, setOutOfDistance() {} }
+    player.seats = game.seats = [seat]
+    const id = cardIdMatching((card) => card.name === '過河拆橋')
+    player.handCards = [{ id, name: cardData[id].name, played: false, instance: { ...modal(), x: 0, y: 515 }, playCard() {}, updateLocation() {} }]
+    player.playCardHandler(player.handCards[0])
+    assert.equal(player.selectedCard, player.handCards[0])
+
+    game.updateGameData({ round: { ...round, currentRoundPlayer: 'b', activePlayer: 'b' } })
+    assert.equal(player.selectedCard, null)
+    await game.handleClickPlayer(seat)
+    assert.equal(sent.length, 0)
+})

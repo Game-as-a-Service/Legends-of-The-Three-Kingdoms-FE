@@ -1219,9 +1219,14 @@ export default class Game {
         //         if (endTurnPlayer) endTurnPlayer.endTurn()
         //     }
         // }
+        const wasMyTurn = this.gameData?.round?.currentRoundPlayer === this.me.id
         this.gameData = gameData
-        // 輪到別人的回合 → 每回合限一次的技能重新計算
-        if (gameData.round?.currentRoundPlayer !== this.me.id) this.skillsUsedThisTurn.clear()
+        if (gameData.round?.currentRoundPlayer !== this.me.id) {
+            // 輪到別人的回合 → 每回合限一次的技能重新計算
+            this.skillsUsedThisTurn.clear()
+            // 按了「結束回合」、回應還沒回來時又選的牌也收掉，不然別人回合裡點到玩家就會送出
+            if (wasMyTurn) this.me.cancelActiveOperation?.()
+        }
     }
     // 分派詢問與清理安全網共用同一份接收者判斷。
     isEventAskingMe = (event: InteractionEvent | null | undefined): boolean => {
