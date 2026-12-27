@@ -455,7 +455,7 @@ test('流離：轉移目標不含沒有手牌的諸葛亮', () => {
         eventData: {},
         mainInstanceMap: { confirmModal: modal(), selectCardModal: modal() },
         game: {
-            canSnatch: () => true,
+            canAttack: () => true,
             useSkillEffect: (...args) => calls.push(args),
         },
         useConfirmModal(options) {

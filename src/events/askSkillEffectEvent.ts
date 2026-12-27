@@ -276,20 +276,25 @@ const handleGangLie: SkillEffectHandler = (mainPlayer, event) => {
     })
 }
 
+// 流離（大喬）：棄一張牌（手牌或裝備），把殺轉移給攻擊範圍內的其他角色（出殺者除外）。
+// 攻擊範圍以棄牌之後計算：棄掉武器或 -1 馬時，那張牌不再計入（和後端 LiuLiSkill 相同）。
 const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
     const attackerId = event.data?.dataPlayerId
     const attackerName =
         mainPlayer.seats.find((player) => player.id === attackerId)?.general?.name || '攻擊者'
-    const handCardIds = (mainPlayer.hand.cardIds as ThreeKingdomsCardIds[]).filter(Boolean)
-    const getCandidates = () =>
+    const getCandidates = (discardCardId: ThreeKingdomsCardIds) =>
         mainPlayer.seats.filter(
             (player) =>
                 player.hp > 0 &&
                 player.id !== attackerId &&
+                !mainPlayer.game?.halberdTargetIds?.includes(player.id) &&
                 !isKillOrDuelImmune(player) &&
-                (mainPlayer.game?.canSnatch(mainPlayer, player) ?? false),
+                (mainPlayer.game?.canAttack(mainPlayer, player, discardCardId) ?? false),
         )
-    const candidates = getCandidates()
+    // 只列出棄掉之後仍有人可以轉移的牌
+    const discardableCardIds = (
+        [...mainPlayer.hand.cardIds, ...(mainPlayer.equipments || [])] as ThreeKingdomsCardIds[]
+    ).filter((cardId) => cardId && getCandidates(cardId).length > 0)
     let responseSubmitted = false
     const finishResponse = () => {
         mainPlayer.event = ''
@@ -310,7 +315,7 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
     }
     const skip = () => submitResponse('SKIP')
 
-    if (handCardIds.length === 0 || candidates.length === 0) {
+    if (discardableCardIds.length === 0) {
         mainPlayer.useConfirmModal({
             message: `${attackerName}對你使用殺，但你無法發動流離。`,
             confirmText: '略過',
@@ -322,23 +327,26 @@ const handleLiuLi: SkillEffectHandler = (mainPlayer, event) => {
     }
 
     mainPlayer.useConfirmModal({
-        message: `${attackerName}對你使用殺，是否發動流離，棄一張手牌將殺轉移給距離 1 內的其他角色？`,
+        message: `${attackerName}對你使用殺，是否發動流離，棄一張牌（手牌或裝備），將殺轉移給攻擊範圍內的其他角色？`,
         confirmText: '發動流離',
         cancelText: '跳過',
         handleConfirm: () => {
             mainPlayer.mainInstanceMap.confirmModal?.setAlpha(0)
             mainPlayer.useSelectCardModal({
                 type: 'small',
-                message: '選擇一張手牌棄置',
-                cardIds: handCardIds,
+                message: '選擇一張手牌或裝備棄置',
+                cardIds: discardableCardIds,
                 confirmText: '棄置',
                 cancelText: '跳過',
-                handleConfirm: (discardCardId) => {
+                handleConfirm: (selectedCardId) => {
+                    if (!selectedCardId || Array.isArray(selectedCardId)) return
+                    const discardCardId = selectedCardId as ThreeKingdomsCardIds
+                    const getTargets = () => getCandidates(discardCardId)
                     mainPlayer.beginPlayerPick({
                         message: '流離：請選擇殺的轉移目標',
-                        candidates,
+                        candidates: getTargets(),
                         targetsKill: true,
-                        getCandidates,
+                        getCandidates: getTargets,
                         onConfirm: (target) =>
                             submitResponse('ACCEPT', [String(discardCardId)], target.id),
                         onCancel: skip,

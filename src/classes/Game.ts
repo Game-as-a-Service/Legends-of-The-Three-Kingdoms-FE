@@ -89,7 +89,11 @@ export default class Game {
     hintInstance!: Phaser.GameObjects.Container
     api: any
     selectTargetPlayers: Player[] = []
+    // 正在結算的方天畫戟殺的所有目標（流離不能再轉移給這些人）；出下一張牌時清掉
+    halberdTargetIds: string[] = []
     latestEventBatch: InteractionEvent[] = []
+    // 正在等其他玩家決定要不要出無懈可擊；這時 activePlayer 仍可能是自己，但後端不接受出牌或結束回合
+    waitingForWard: boolean = false
     // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
     settledRoles: Record<string, string> = {}
     private assertCanAct(targetPlayerIds: string[] = []) {
@@ -399,6 +403,7 @@ export default class Game {
     }
     finishAction = () => {
         this.assertCanAct()
+        this.me.cancelActiveOperation?.()
         const params = {
             playerId: this.me.id,
         }
@@ -651,6 +656,8 @@ export default class Game {
         const data = event.data
         switch (event.event) {
             case 'PlayCardEvent':
+                if (data.playType === 'active' && data.playerId === this.gameData.round?.currentRoundPlayer)
+                    this.halberdTargetIds = []
                 if (data.playType === 'skip') {
                     return
                 }
@@ -873,6 +880,7 @@ export default class Game {
                 break
             case 'NotifyDiscardEvent':
                 if (this.isEventAskingMe(event)) {
+                    this.me.cancelActiveOperation?.()
                     this.me.askDiscardCards(data.discardCount)
                 }
                 break
@@ -949,6 +957,7 @@ export default class Game {
                 const allPlayers = [...this.seats, this.me]
                 const attacker = allPlayers.find((player) => player.id === data.attackerPlayerId)
                 const targetPlayerIds: string[] = data.targetPlayerIds || []
+                this.halberdTargetIds = targetPlayerIds
                 const targetNames = targetPlayerIds
                     .map((id) => allPlayers.find((player) => player.id === id)?.general?.name || id)
                     .join('、')
@@ -1188,6 +1197,27 @@ export default class Game {
                 return data[interactionReceivers[name]] === meId
             }
         }
+    }
+    // 每收到一批事件就更新：有人被問無懈可擊 → 等待中；只有「放棄無懈」→ 還有其他人沒回應，維持原狀
+    trackWardWaiting = (events: InteractionEvent[]): boolean => {
+        const isAsking = events.some(
+            ({ event }) => event === 'WaitForWardEvent' || event === 'AskPlayWardEvent',
+        )
+        const onlySkipped =
+            events.length > 0 && events.every(({ event }) => event === 'SkipWardEvent')
+        if (!onlySkipped) this.waitingForWard = isAsking
+        return this.waitingForWard
+    }
+    // 現在能不能主動出牌、發動技能或結束回合
+    canActOnMyTurn = (): boolean => {
+        const round = this.gameData?.round
+        if (this.waitingForWard) return false
+        if (!round?.roundPhase) return true
+        return (
+            round.roundPhase === 'Action' &&
+            round.currentRoundPlayer === this.me.id &&
+            round.activePlayer === this.me.id
+        )
     }
     // 安全網：整批事件處理完後，若是自己的出牌階段且這批沒有任何詢問自己的事件，
     // 清掉 MainPlayer 上先前詢問殘留的 event / reaction / discard 狀態（避免國色等技能被誤擋）
