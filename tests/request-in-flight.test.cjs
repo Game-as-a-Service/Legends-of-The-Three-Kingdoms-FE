@@ -63,11 +63,21 @@ test('操作被拒絕：馬上可以再操作', async () => {
     assert.deepEqual(sent, ['finishAction', 'finishAction'])
 })
 
-test('後端接受了但一直沒收到牌局更新：過一會兒仍可以再操作', async () => {
+test('更新比回應晚兩秒才到：這段時間仍不能再操作', async () => {
     const { game, sent, requests } = setup()
     game.finishAction()
     requests[0].resolve()
-    await new Promise((resolve) => setTimeout(resolve, 1600))
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    game.finishAction()
+    assert.deepEqual(sent, ['finishAction'])
+})
+
+test('後端接受了但一直沒收到牌局更新：過一會兒仍可以再操作', async () => {
+    const { game, sent, requests } = setup()
+    game.pendingRequestTimeoutMs = 20
+    game.finishAction()
+    requests[0].resolve()
+    await new Promise((resolve) => setTimeout(resolve, 60))
     game.finishAction()
     assert.deepEqual(sent, ['finishAction', 'finishAction'])
 })

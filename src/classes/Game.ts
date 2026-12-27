@@ -107,6 +107,8 @@ export default class Game {
     skillsUsedThisTurn = new Set<string>()
     // 已送出操作，還沒收到牌局更新。這時畫面還是舊的，再出牌或結束回合會被後端拒絕
     pendingRequest: object | null = null
+    // 後端接受後，牌局更新最多等這麼久；很慢的網路上，更新可能比回應晚好幾秒才到
+    pendingRequestTimeoutMs: number = 5000
     // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
     settledRoles: Record<string, string> = {}
     private assertCanAct(targetPlayerIds: string[] = []) {
@@ -174,7 +176,7 @@ export default class Game {
                     }
                     response.then(
                         // 牌局更新通常和回應差不多時間到；一直沒來也不能永遠鎖住
-                        () => setTimeout(settle, 1500),
+                        () => setTimeout(settle, this.pendingRequestTimeoutMs),
                         (error: any) => {
                             settle()
                             this.handleRejectedRequest(String(name), error)
