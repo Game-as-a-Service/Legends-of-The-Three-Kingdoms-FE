@@ -921,7 +921,7 @@ export default class MainPlayer extends Player {
         return this.handCards.filter((card) => !card.played).length >= 2
     }
     handleWeaponClick = () => {
-        if (!this.canTriggerViperSpear()) return
+        if (!this.canTriggerViperSpear() || this.hasOpenModal()) return
         this.selectedWeapon = this.equipments[0]
         this.viperSpearMode = true
         this.weaponActionBorder?.setAlpha(1)
@@ -2779,6 +2779,8 @@ export default class MainPlayer extends Player {
         background.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
             if (this.ignoreDeadInteraction(`發動${text}`)) return
             if (this.isWaitingForOthers()) return
+            // 詢問視窗開著時按技能，提示會蓋掉詢問，關掉後就再也回答不了，整局卡住
+            if (this.hasOpenModal()) return
             onClick()
         })
         this.instance.add(container)
