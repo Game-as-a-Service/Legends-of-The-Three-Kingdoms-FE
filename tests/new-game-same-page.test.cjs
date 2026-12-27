@@ -31,12 +31,18 @@ test('沒有重新整理就開下一局：上一局的畫面、武將和已選�
     assert.equal(context.hasPendingAsk.value, false)
 })
 
-test('清掉一局：停止動畫並移除畫面上所有東西', () => {
+test('清掉一局：停止動畫，畫面上每樣東西都真的刪掉，看不見的按鈕不會還點得到', () => {
     const game = makeGame()
     const calls = []
-    game.scene = { tweens: { killAll: () => calls.push('tweens') }, children: { removeAll: (destroy) => calls.push(`children ${destroy}`) } }
+    const list = ['座位', '取消鈕', '手牌'].map((name) => ({ name, destroy() { calls.push(name); list.splice(list.indexOf(this), 1) } }))
+    game.scene = {
+        tweens: { killAll: () => calls.push('動畫') },
+        // 和 Phaser 一樣：removeAll 只從清單移除，不會 destroy
+        children: { list, removeAll: () => list.splice(0) },
+    }
     game.destroy()
-    assert.deepEqual(calls, ['tweens', 'children true'])
+    assert.deepEqual(calls, ['動畫', '座位', '取消鈕', '手牌'])
+    assert.equal(list.length, 0)
 })
 
 test('選武將失敗：武將會再顯示出來', async () => {
