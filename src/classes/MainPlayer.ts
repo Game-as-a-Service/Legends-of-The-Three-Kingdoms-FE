@@ -695,6 +695,9 @@ export default class MainPlayer extends Player {
                 this.moveHandCard(card, false)
                 this.game?.clearBorrowedSwordSelection()
                 this.resetOutofDistance()
+                // 沒有選牌了，「確定／取消」一起收掉，不然按了也沒反應
+                this.mainInstanceMap.checkModal?.setAlpha(0)
+                this.hintInstance?.setAlpha(0)
                 return
             }
             // 判斷是否有可以施放的對象：該玩家身上有武器（選了 B 之後才檢查他能不能攻擊到人）
