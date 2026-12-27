@@ -102,6 +102,9 @@ export default class Player {
         // 卡片版面（以卡片中心為原點，200x200）：
         // 左側欄 x -100~-72：延遲錦囊（上）、血量（下）
         // 標題列 y -82：ID、身分；武將列 y -44：陣營、武將名；資訊列 y -14：手牌數、技能鈕；下方 y 4~100：裝備
+        // Phaser 用英文字元量文字高度，中文字比量到的高，上緣會被切掉，所以中文文字上下各留 4px；
+        // 上下對稱，搭配垂直置中的 origin，文字位置不變
+        const cjkPadding = { y: 4 }
         const rectangle = scene.add.rectangle(0, 0, 200, 200, 0xffffff)
         const idText = scene.add.text(this.contentLeftX, -82, this.id, {
             fontSize: '18px',
@@ -115,6 +118,7 @@ export default class Player {
         const roleText = scene.add.text(64, -82 + 1, roleMap[this.roleId] || '?', {
             fontSize: '16px',
             color: '#fff',
+            padding: cjkPadding,
         })
         roleText.setOrigin(0.5)
         this.roleText = roleText
@@ -128,11 +132,13 @@ export default class Player {
         const campText = scene.add.text(this.contentLeftX + 14, -44, this.general.camp, {
             fontSize: '20px',
             color: '#fff',
+            padding: cjkPadding,
         })
         campText.setOrigin(0.5)
         const generralText = scene.add.text(this.contentLeftX + 36, -44, this.general.name, {
             fontSize: '30px',
             color: '#000',
+            padding: cjkPadding,
         })
         generralText.setOrigin(0, 0.5)
         const hpContainer = this.initHpInstance(this.hp, this.general.hp)
@@ -143,6 +149,7 @@ export default class Player {
         const handText = scene.add.text(this.contentLeftX, -14, `手牌: ${this.hand.size}`, {
             fontSize: '18px',
             color: '#000',
+            padding: cjkPadding,
         })
         handText.setOrigin(0, 0.5)
         this.handText = handText
