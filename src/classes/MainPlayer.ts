@@ -2319,6 +2319,8 @@ export default class MainPlayer extends Player {
         if (this.ignoreDeadInteraction('送出出牌')) return
         console.log('確認 按鈕被按下', this.selectedCard, this.event)
         if (this.wuShengSubmission) return
+        // 上一個操作還沒有結果：先不送出，選好的牌留著
+        if (!this.event && this.game?.pendingRequest) return
         // 選好牌之後才輪到別人回應：不送出，收掉選取，牌留在手上
         if (this.isWaitingForOthers()) {
             this.cancelActiveOperation()

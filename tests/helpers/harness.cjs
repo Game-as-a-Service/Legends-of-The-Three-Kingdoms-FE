@@ -48,6 +48,7 @@ function loadModule(filename, imports = {}) {
         {
             exports,
             console: { log() {}, warn() {}, error() {} },
+            setTimeout: (callback, ms) => setTimeout(callback, ms).unref(),
             Error,
             Phaser: { Math: { Vector2: class { constructor(x, y) { this.x = x; this.y = y } } } },
             require(specifier) {

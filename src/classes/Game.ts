@@ -105,6 +105,8 @@ export default class Game {
     waitingForWard: boolean = false
     // 自己這回合已經用過的「每回合限一次」技能
     skillsUsedThisTurn = new Set<string>()
+    // 已送出操作，還沒收到牌局更新。這時畫面還是舊的，再出牌或結束回合會被後端拒絕
+    pendingRequest: object | null = null
     // SettlementEvent 公開的陣亡身分（playerId → roleId）；舊版後端座位資料沒有 healthStatus 時靠這份標陣亡
     settledRoles: Record<string, string> = {}
     private assertCanAct(targetPlayerIds: string[] = []) {
@@ -165,7 +167,19 @@ export default class Game {
                 if (typeof request !== 'function') return request
                 return (...args: unknown[]) => {
                     const response = request.apply(target, args)
-                    response?.catch?.((error: any) => this.handleRejectedRequest(String(name), error))
+                    if (typeof response?.then !== 'function') return response
+                    const token = (this.pendingRequest = {})
+                    const settle = () => {
+                        if (this.pendingRequest === token) this.pendingRequest = null
+                    }
+                    response.then(
+                        // 牌局更新通常和回應差不多時間到；一直沒來也不能永遠鎖住
+                        () => setTimeout(settle, 1500),
+                        (error: any) => {
+                            settle()
+                            this.handleRejectedRequest(String(name), error)
+                        },
+                    )
                     return response
                 }
             },
@@ -442,6 +456,7 @@ export default class Game {
     }
     finishAction = () => {
         this.assertCanAct()
+        if (this.pendingRequest) return
         this.me.cancelActiveOperation?.()
         const params = {
             playerId: this.me.id,
@@ -1221,6 +1236,7 @@ export default class Game {
         // }
         const wasMyTurn = this.gameData?.round?.currentRoundPlayer === this.me.id
         this.gameData = gameData
+        this.pendingRequest = null
         if (gameData.round?.currentRoundPlayer !== this.me.id) {
             // 輪到別人的回合 → 每回合限一次的技能重新計算
             this.skillsUsedThisTurn.clear()
@@ -1262,7 +1278,7 @@ export default class Game {
     // 現在能不能主動出牌、發動技能或結束回合
     canActOnMyTurn = (): boolean => {
         const round = this.gameData?.round
-        if (this.waitingForWard) return false
+        if (this.waitingForWard || this.pendingRequest) return false
         if (!round?.roundPhase) return true
         return (
             round.roundPhase === 'Action' &&
