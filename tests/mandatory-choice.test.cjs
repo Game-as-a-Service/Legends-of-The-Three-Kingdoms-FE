@@ -83,7 +83,7 @@ function makeSkillPlayer({ hand = ['SDA079', 'SHA027'], seats } = {}) {
         event: 'AskSkillEffectEvent',
         eventData: {},
         mainInstanceMap: { confirmModal: modal(), selectCardModal: modal(), suitModal: modal() },
-        game: { useSkillEffect: (...args) => calls.push(args), canSnatch: () => true },
+        game: { useSkillEffect: (...args) => calls.push(args), canAttack: () => true },
         formatCardLabel: (id) => `card:${id}`,
         useConfirmModal(options) {
             this.confirm = options
