@@ -84,7 +84,7 @@ function fakeSelectCardModal() {
     }
 }
 
-function makeRealModalPlayer(useSkillEffect) {
+function makeRealModalPlayer(useSkillEffect, hand = handIds) {
     const target = {
         id: 'b',
         hp: 4,
@@ -95,7 +95,7 @@ function makeRealModalPlayer(useSkillEffect) {
         id: 'me',
         seats: [target],
         game: { getActivePlayer: () => 'me', useSkillEffect },
-        hand: { size: handIds.length, cardIds: [...handIds] },
+        hand: { size: hand.length, cardIds: [...hand] },
         equipments: [],
     })
     player.healthStatus = 'ALIVE'
@@ -156,6 +156,23 @@ for (const count of [1, 2, 3]) {
         same(calls, [['仁德', 'ACCEPT', ids, 'b']])
     })
 }
+
+test('仁德：手上只有 1 張牌時，也能交給別人', async () => {
+    const calls = []
+    const { player, target } = makeRealModalPlayer(
+        async (...args) => calls.push(args),
+        handIds.slice(0, 1),
+    )
+
+    player.handleRenDeButtonClick()
+    player.cardRects[0].click()
+    player.mainInstanceMap.selectCardModal.children[2].click()
+
+    assert.equal(player.picks.length, 1)
+    player.picks[0].onConfirm(target)
+    await new Promise((resolve) => setImmediate(resolve))
+    same(calls, [['仁德', 'ACCEPT', handIds.slice(0, 1), 'b']])
+})
 
 test('仁德：在選牌框按取消 → 不送出請求、不進入選人', async () => {
     const calls = []

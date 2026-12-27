@@ -3460,8 +3460,11 @@ export default class MainPlayer extends Player {
                     minSelectionCount: 1,
                     confirmText: '選擇',
                     cancelText: '取消',
-                    handleConfirm: (cardIds: ThreeKingdomsCardIds[]) => {
-                        const selectedIds = cardIds.map(String)
+                    handleConfirm: (selection: ThreeKingdomsCardIds | ThreeKingdomsCardIds[]) => {
+                        // 手上只剩一張牌時是單選，收到的是牌 id 而不是陣列
+                        const selectedIds = (
+                            Array.isArray(selection) ? selection : [selection]
+                        ).map(String)
                         this.closeSelectCardModal()
                         this.beginPlayerPick({
                             message: `仁德：選擇接收這 ${selectedIds.length} 張牌的角色`,
