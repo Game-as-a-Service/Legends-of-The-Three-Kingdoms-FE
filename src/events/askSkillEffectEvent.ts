@@ -597,9 +597,7 @@ const handleGuanXing: SkillEffectHandler = (mainPlayer, event) => {
 const handleJiJiang: SkillEffectHandler = (mainPlayer, event) => {
     const liuBei = mainPlayer.seats.find((player) => player.id === event.data?.dataPlayerId)
     const liuBeiName = liuBei?.general?.name || event.data?.dataPlayerId || '主公'
-    const killCardIds = mainPlayer.handCards
-        .filter((card) => card.name === '殺')
-        .map((card) => card.id)
+    const killCardIds = mainPlayer.getCardIdsUsableAsKill()
     let responseSubmitted = false
     const finishResponse = () => {
         mainPlayer.event = ''
@@ -617,7 +615,7 @@ const handleJiJiang: SkillEffectHandler = (mainPlayer, event) => {
 
     if (killCardIds.length === 0) {
         mainPlayer.useConfirmModal({
-            message: `${liuBeiName}發動激將，但你手上沒有殺，僅能拒絕。`,
+            message: `${liuBeiName}發動激將，但你沒有可以當殺的牌，僅能拒絕。`,
             confirmText: '拒絕',
             cancelText: '',
             handleConfirm: decline,

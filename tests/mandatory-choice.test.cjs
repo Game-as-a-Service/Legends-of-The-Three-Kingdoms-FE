@@ -80,6 +80,7 @@ function makeSkillPlayer({ hand = ['SDA079', 'SHA027'], seats } = {}) {
         seats: seats ?? [{ id: 'src', hp: 3, hand: { size: 1 }, general: { name: '來源' } }],
         hand: { cardIds: hand, size: hand.length },
         handCards: hand.map((id) => ({ id, name: '殺' })),
+        getCardIdsUsableAsKill: () => hand,
         event: 'AskSkillEffectEvent',
         eventData: {},
         mainInstanceMap: { confirmModal: modal(), selectCardModal: modal(), suitModal: modal() },

@@ -63,7 +63,7 @@ test('青龍偃月刀：手上沒有殺時只能跳過，不會打開空的選�
     const player = makePlayer({ useGreenDragonCrescentBladeEffect: async (...args) => calls.push([...args]) })
     player.handCards = [{ id: 'BH2028', name: '閃', instance: modal() }]
     player.processEvent({ event: 'AskGreenDragonCrescentBladeEffectEvent', data: { attackerPlayerId: 'me' } })
-    assert.match(player.confirm.message, /沒有殺/)
+    assert.match(player.confirm.message, /沒有可以當殺的牌/)
     assert.equal(player.confirm.confirmText, '跳過')
     assert.equal(player.confirm.cancelText, '')
     player.confirm.handleConfirm()
