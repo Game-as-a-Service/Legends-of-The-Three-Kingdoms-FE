@@ -686,10 +686,9 @@ const finishAction = () => {
 }
 const getTimeString = () => {
     const date = new Date()
-    const hours = date.getHours()
-    const minutes = date.getMinutes()
-    const seconds = date.getSeconds()
-    return `${hours}:${minutes}:${seconds}`
+    return [date.getHours(), date.getMinutes(), date.getSeconds()]
+        .map((value) => String(value).padStart(2, '0'))
+        .join(':')
 }
 const discardCard = () => {
     myGame.value.me.askDiscardCards(2)
