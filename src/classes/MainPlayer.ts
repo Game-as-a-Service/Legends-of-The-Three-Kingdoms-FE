@@ -30,6 +30,10 @@ const SUIT_OPTIONS: { suit: SuitName; symbol: string; color: string }[] = [
     { suit: 'DIAMOND', symbol: suits.diamond.symbol, color: suits.diamond.color },
     { suit: 'CLUB', symbol: suits.club.symbol, color: suits.club.color },
 ]
+// 手牌的高度：平常、選中時
+const HAND_CARD_Y = 515
+const RAISED_CARD_Y = 495
+
 export default class MainPlayer extends Player {
     handCards: Card[] = []
     selectedCard: Card | null = null
@@ -374,7 +378,7 @@ export default class MainPlayer extends Player {
         const card = new Card({
             cardId,
             x: 1000,
-            y: 515,
+            y: HAND_CARD_Y,
             scene: this.scene,
             playCardHandler: this.playCardHandler,
         })
@@ -396,9 +400,20 @@ export default class MainPlayer extends Player {
         cardIds.forEach((cardId) => this.addHandCard(cardId))
         this.arrangeCards()
     }
+    // 選牌抬高、取消放下：一律移到固定高度。
+    // 不能用「目前高度 ± 20」，動畫還沒走完就再點一次，牌會停在錯的高度，越點越偏
+    moveHandCard = (card: Card, raised: boolean) => {
+        this.scene.tweens.add({
+            targets: card.instance,
+            y: raised ? RAISED_CARD_Y : HAND_CARD_Y,
+            duration: 500, // 持續時間（毫秒）
+            ease: 'Power2',
+        })
+    }
     // 選中的牌維持抬高；選牌中或棄牌中也要排，否則新摸到的牌會停在畫面外（x=1000）點不到
     arrangeCards = () => {
-        const cardY = (card: Card) => (card.selected || card === this.selectedCard ? 495 : 515)
+        const cardY = (card: Card) =>
+            card.selected || card === this.selectedCard ? RAISED_CARD_Y : HAND_CARD_Y
         this.handCards = this.handCards.filter((card) => card.played === false)
         if (this.handCards.length < 6) {
             this.handCards.forEach((card, index) => {
@@ -469,24 +484,12 @@ export default class MainPlayer extends Player {
             if (card.selected) {
                 card.selected = false
                 // card.instance.y = 515
-                this.scene.tweens.add({
-                    targets: card.instance,
-                    x: card.instance.x,
-                    y: card.instance.y + 20,
-                    duration: 500, // 持續時間（毫秒）
-                    ease: 'Power2',
-                })
+                this.moveHandCard(card, false)
                 this.discardCards = this.discardCards.filter((discardCard) => discardCard !== card)
             } else {
                 if (this.discardCards.length >= this.discardCount) return
                 card.selected = true
-                this.scene.tweens.add({
-                    targets: card.instance,
-                    x: card.instance.x,
-                    y: card.instance.y - 20,
-                    duration: 500, // 持續時間（毫秒）
-                    ease: 'Power2',
-                })
+                this.moveHandCard(card, true)
                 this.discardCards.push(card)
             }
             return
@@ -579,41 +582,20 @@ export default class MainPlayer extends Player {
             if (this.selectedCard == card) {
                 // 卡片下移
                 this.selectedCard = null
-                this.scene.tweens.add({
-                    targets: card.instance,
-                    x: card.instance.x,
-                    y: card.instance.y + 20,
-                    duration: 500, // 持續時間（毫秒）
-                    ease: 'Power2',
-                })
+                this.moveHandCard(card, false)
                 this.clearHeavenlyDoubleHalberdMode()
                 this.resetOutofDistance()
                 return
             }
             if (this.selectedCard !== null && this.selectedCard !== card) {
                 // 換牌
-                this.scene.tweens.add({
-                    targets: this.selectedCard.instance,
-                    x: this.selectedCard.instance.x,
-                    y: this.selectedCard.instance.y + 20,
-                    duration: 500, // 持續時間（毫秒）
-                    ease: 'Power2',
-                })
+                this.moveHandCard(this.selectedCard, false)
                 this.clearHeavenlyDoubleHalberdMode()
                 this.resetOutofDistance()
             }
             // 卡片上移
             this.selectedCard = card
-            let x = card.instance.x
-            let y = card.instance.y
-            this.scene.tweens.add({
-                targets: card.instance,
-                x: x,
-                y: y - 20,
-                // yoyo: true,
-                duration: 500, // 持續時間（毫秒）
-                ease: 'Power2',
-            })
+            this.moveHandCard(card, true)
             // 計算每個人的距離
             // 錦囊卡不用看距離
             const cardInfo = threeKingdomsCards[card.id]
@@ -709,13 +691,7 @@ export default class MainPlayer extends Player {
             if (this.selectedCard == card) {
                 // 卡片下移
                 this.selectedCard = null
-                this.scene.tweens.add({
-                    targets: card.instance,
-                    x: card.instance.x,
-                    y: card.instance.y + 20,
-                    duration: 500, // 持續時間（毫秒）
-                    ease: 'Power2',
-                })
+                this.moveHandCard(card, false)
                 this.game?.clearBorrowedSwordSelection()
                 this.resetOutofDistance()
                 return
@@ -730,17 +706,9 @@ export default class MainPlayer extends Player {
                 return
             }
             // 卡片上移
+            if (this.selectedCard) this.moveHandCard(this.selectedCard, false)
             this.selectedCard = card
-            let x = card.instance.x
-            let y = card.instance.y
-            this.scene.tweens.add({
-                targets: card.instance,
-                x: x,
-                y: y - 20,
-                // yoyo: true,
-                duration: 500, // 持續時間（毫秒）
-                ease: 'Power2',
-            })
+            this.moveHandCard(card, true)
             this.mainInstanceMap.checkModal?.setAlpha(1)
             return
         }
@@ -1034,13 +1002,7 @@ export default class MainPlayer extends Player {
         this.handCards.forEach((card) => {
             if (!card.selected) return
             card.selected = false
-            this.scene.tweens.add({
-                targets: card.instance,
-                x: card.instance.x,
-                y: card.instance.y + 20,
-                duration: 300,
-                ease: 'Power2',
-            })
+            this.moveHandCard(card, false)
         })
         this.discardCards = []
         this.discardCount = 0
@@ -2029,13 +1991,7 @@ export default class MainPlayer extends Player {
         this.handCards.forEach((card) => {
             if (!card.selected) return
             card.selected = false
-            this.scene.tweens.add({
-                targets: card.instance,
-                x: card.instance.x,
-                y: card.instance.y + 20,
-                duration: 300,
-                ease: 'Power2',
-            })
+            this.moveHandCard(card, false)
         })
         this.checkBtnInstance?.setAlpha(0)
         this.hintInstance?.setAlpha(0)
@@ -2620,13 +2576,7 @@ export default class MainPlayer extends Player {
             // 立刻清掉選取：等動畫結束才清的話，0.5 秒內改選的另一張牌會被一起清掉，按「確定」就沒反應
             this.selectedCard = null
             deselectedCard.instance.setAlpha(1)
-            this.scene.tweens.add({
-                targets: deselectedCard.instance,
-                x: deselectedCard.instance.x,
-                y: deselectedCard.instance.y + 20,
-                duration: 500, // 持續時間（毫秒）
-                ease: 'Power2',
-            })
+            this.moveHandCard(deselectedCard, false)
         }
         if (this.guoSeMode) {
             this.selectedConversionEquipmentId = null
@@ -2860,13 +2810,7 @@ export default class MainPlayer extends Player {
         const card = this.selectedCard
         if (!card) return
         this.selectedCard = null
-        this.scene.tweens.add({
-            targets: card.instance,
-            x: card.instance.x,
-            y: card.instance.y + 20,
-            duration: 500,
-            ease: 'Power2',
-        })
+        this.moveHandCard(card, false)
     }
     handleGuoSeCardClick = (card: Card) => {
         if (!this.isDiamondCard(card)) return
@@ -2897,13 +2841,7 @@ export default class MainPlayer extends Player {
         }
         const previousCard = this.selectedCard
         if (previousCard) {
-            this.scene.tweens.add({
-                targets: previousCard.instance,
-                x: previousCard.instance.x,
-                y: previousCard.instance.y + 20,
-                duration: 500,
-                ease: 'Power2',
-            })
+            this.moveHandCard(previousCard, false)
         }
         if (this.game) {
             this.game.selectTargetPlayers.forEach((player) => player.setPlayerSelected(false))
@@ -2916,13 +2854,7 @@ export default class MainPlayer extends Player {
             return
         }
         this.selectedCard = card
-        this.scene.tweens.add({
-            targets: card.instance,
-            x: card.instance.x,
-            y: card.instance.y - 20,
-            duration: 500,
-            ease: 'Power2',
-        })
+        this.moveHandCard(card, true)
         this.resetOutofDistance()
         if (this.wuShengMode) this.updateWuShengTargets()
         if (this.qiXiMode) this.updateQiXiTargets()
@@ -2970,13 +2902,7 @@ export default class MainPlayer extends Player {
         const card = this.selectedCard
         if (card) {
             this.selectedCard = null
-            this.scene.tweens.add({
-                targets: card.instance,
-                x: card.instance.x,
-                y: card.instance.y + 20,
-                duration: 500,
-                ease: 'Power2',
-            })
+            this.moveHandCard(card, false)
         }
         if (this.game) {
             this.game.selectTargetPlayers.forEach((player) => player.setPlayerSelected(false))
@@ -4065,13 +3991,7 @@ export default class MainPlayer extends Player {
         this.clearLongDanMode()
         if (convertedCard) {
             this.selectedCard = null
-            this.scene.tweens.add({
-                targets: convertedCard.instance,
-                x: convertedCard.instance.x,
-                y: convertedCard.instance.y + 20,
-                duration: 500,
-                ease: 'Power2',
-            })
+            this.moveHandCard(convertedCard, false)
             if (this.game) {
                 this.game.selectTargetPlayers.forEach((player) => player.setPlayerSelected(false))
                 this.game.selectTargetPlayers = []
@@ -4527,26 +4447,13 @@ export default class MainPlayer extends Player {
         if (this.selectedCard == card) {
             this.selectedCard = null
             // 卡片下移
-            this.scene.tweens.add({
-                targets: card.instance,
-                x: card.instance.x,
-                y: card.instance.y + 20,
-                duration: 500, // 持續時間（毫秒）
-                ease: 'Power2',
-            })
+            this.moveHandCard(card, false)
             return
         }
+        // 換牌：先把原本選的放下，否則兩張都停在抬高的位置
+        if (this.selectedCard) this.moveHandCard(this.selectedCard, false)
         this.selectedCard = card
-        let x = card.instance.x
-        let y = card.instance.y
-        this.scene.tweens.add({
-            targets: card.instance,
-            x: x,
-            y: y - 20,
-            // yoyo: true,
-            duration: 500, // 持續時間（毫秒）
-            ease: 'Power2',
-        })
+        this.moveHandCard(card, true)
         return
     }
 }
