@@ -28,6 +28,12 @@ function fakeText() {
             this.text = text
             return this
         },
+        setFillStyle() {
+            return this
+        },
+        setStrokeStyle() {
+            return this
+        },
         setOrigin() {
             return this
         },
@@ -112,7 +118,9 @@ function makeRealModalPlayer(useSkillEffect) {
                 return rect
             },
             text: () => fakeText(),
-            container: () => ({ x: 0, y: 0, setSize() {}, destroy() {} }),
+            container: (x, y, children) => ({
+                x, y, setSize() {}, destroy() {}, getAt: (index) => children[index],
+            }),
         },
         tweens: { add() {} },
     }
