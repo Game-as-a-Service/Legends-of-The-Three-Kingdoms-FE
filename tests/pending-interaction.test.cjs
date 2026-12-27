@@ -685,6 +685,8 @@ for (const [eventName, choice, select, method, args] of responseCases) {
                 return request.promise
             },
         })
+        // 青龍偃月刀：手上要有殺才會出現「出殺」
+        player.handCards = [{ id: 'SDA079', name: '殺', instance: modal() }]
         const event = {
             event: eventName,
             data: { equipmentCardId: 'a', targetPlayerIds: ['other'] },
@@ -826,6 +828,8 @@ for (const eventName of [
 ]) {
     test(`${eventName}: nested card-selection cancel returns to the question without submitting`, () => {
         const player = makePlayer()
+        // 青龍偃月刀：手上要有殺才會出現「出殺」
+        player.handCards = [{ id: 'SDA079', name: '殺', instance: modal() }]
         const event = { event: eventName, data: {} }
         player.processEvent(event)
         player.confirm.handleConfirm()
