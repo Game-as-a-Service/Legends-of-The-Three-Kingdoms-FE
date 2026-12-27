@@ -399,6 +399,7 @@ export default class Game {
     }
     finishAction = () => {
         this.assertCanAct()
+        this.me.cancelActiveOperation?.()
         const params = {
             playerId: this.me.id,
         }
@@ -873,6 +874,7 @@ export default class Game {
                 break
             case 'NotifyDiscardEvent':
                 if (this.isEventAskingMe(event)) {
+                    this.me.cancelActiveOperation?.()
                     this.me.askDiscardCards(data.discardCount)
                 }
                 break
