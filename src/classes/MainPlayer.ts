@@ -384,13 +384,26 @@ export default class MainPlayer extends Player {
         card.arrangeCards = this.arrangeCards
         console.log('addHandCard', cardId, this.handCards.length)
     }
+    // 操作被後端拒絕：手牌照後端最後給的資料重建（打出去的牌要回到手上）
+    restoreHandCards = () => {
+        const cardIds = this.hand.cardIds as ThreeKingdomsCardIds[]
+        const shown = this.handCards.filter((card) => !card.played)
+        if (shown.map((card) => card.id).join() === cardIds.join()) return
+        this.selectedCard = null
+        this.discardCards = []
+        shown.forEach((card) => card.instance.destroy())
+        this.handCards = []
+        cardIds.forEach((cardId) => this.addHandCard(cardId))
+        this.arrangeCards()
+    }
+    // 選中的牌維持抬高；選牌中或棄牌中也要排，否則新摸到的牌會停在畫面外（x=1000）點不到
     arrangeCards = () => {
-        if (this.selectedCard || this.discardMode) return
+        const cardY = (card: Card) => (card.selected || card === this.selectedCard ? 495 : 515)
         this.handCards = this.handCards.filter((card) => card.played === false)
         if (this.handCards.length < 6) {
             this.handCards.forEach((card, index) => {
                 const x = 60 + index * 101
-                card.updateLocation({ x, y: 515 })
+                card.updateLocation({ x, y: cardY(card) })
             })
         } else {
             const totalWidth = 800 - 330
@@ -398,7 +411,7 @@ export default class MainPlayer extends Player {
             const cardWidth = totalWidth / (cardCount - 1)
             this.handCards.forEach((card, index) => {
                 const x = 60 + index * cardWidth
-                card.updateLocation({ x, y: 515 })
+                card.updateLocation({ x, y: cardY(card) })
                 card.instance.setDepth(index)
             })
         }
@@ -431,6 +444,8 @@ export default class MainPlayer extends Player {
             return modal
         }
     }
+    // 自己的回合，但在等別人回應（無懈可擊），或還在判定、摸牌：這時主動出牌一定會被後端拒絕
+    isWaitingForOthers = () => !this.event && this.game?.canActOnMyTurn?.() === false
     playCardHandler = (card: Card) => {
         if (this.ignoreDeadInteraction('選取手牌')) return
         if (this.wuShengSubmission) return
@@ -489,6 +504,7 @@ export default class MainPlayer extends Player {
             }
             return
         }
+        if (this.isWaitingForOthers()) return
         if (this.qiXiMode) {
             this.handleQiXiCardClick(card)
             return
@@ -745,6 +761,27 @@ export default class MainPlayer extends Player {
         //     card.destroy()
         // }
     }
+    // 收掉出牌階段做到一半的操作（選好的牌、目標、技能或武器模式）。
+    // 留到棄牌階段的話，「棄牌」會被當成丈八蛇矛出殺，或手牌排不進畫面，怎麼按都棄不了牌
+    cancelActiveOperation = () => {
+        this.cancelWuShengMode()
+        this.cancelQiXiMode()
+        if (this.guoSeMode) this.cancelGuoSeMode()
+        if (this.longDanMode) this.cancelLongDanMode()
+        if (this.viperSpearMode) this.clearViperSpearState()
+        if (this.heavenlyDoubleHalberdMode) this.clearHeavenlyDoubleHalberdMode()
+        this.clearPlayerPick()
+        if (this.game?.selectTargetPlayers?.length) {
+            this.game.selectTargetPlayers.forEach((player) => player.setPlayerSelected(false))
+            this.game.selectTargetPlayers = []
+        }
+        if (!this.selectedCard) return
+        this.selectedCard = null
+        this.resetOutofDistance()
+        this.mainInstanceMap.checkModal?.setAlpha(0)
+        this.hintInstance?.setAlpha(0)
+        this.arrangeCards()
+    }
     askDiscardCards = (discardCount: number) => {
         if (this.ignoreDeadInteraction('要求棄牌')) return
         this.cancelWuShengMode()
@@ -883,6 +920,7 @@ export default class MainPlayer extends Player {
         const canUseDuringTurn = this.game?.getActivePlayer() === this.id && !this.event
         const canUseForAskKill = this.isKillResponseEvent()
         if (!canUseDuringTurn && !canUseForAskKill) return false
+        if (this.isWaitingForOthers()) return false
         if (
             this.discardMode ||
             this.reactionMode ||
@@ -2281,6 +2319,11 @@ export default class MainPlayer extends Player {
         if (this.ignoreDeadInteraction('送出出牌')) return
         console.log('確認 按鈕被按下', this.selectedCard, this.event)
         if (this.wuShengSubmission) return
+        // 選好牌之後才輪到別人回應：不送出，收掉選取，牌留在手上
+        if (this.isWaitingForOthers()) {
+            this.cancelActiveOperation()
+            return
+        }
         // 選目標後諸葛亮才打光手牌（空城生效）：不送出，提示改選其他目標
         const kongChengTarget = this.getSelectedKillOrDuelTargets().find(isKillOrDuelImmune)
         if (kongChengTarget) {
@@ -2747,6 +2790,7 @@ export default class MainPlayer extends Player {
         bindSkillTooltip(scene, background, text)
         background.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
             if (this.ignoreDeadInteraction(`發動${text}`)) return
+            if (this.isWaitingForOthers()) return
             onClick()
         })
         this.instance.add(container)
@@ -3007,6 +3051,12 @@ export default class MainPlayer extends Player {
             },
         })
     }
+    // 每回合限一次的技能（制衡、反間、結姻）已經用過：說明原因，不讓玩家選完牌才被後端拒絕
+    isSkillUsedThisTurn = (skillName: string) => {
+        if (!this.game?.skillsUsedThisTurn?.has(skillName)) return false
+        this.showKillBlockedReason(`${skillName}每回合限發動一次，這回合已經用過了。`)
+        return true
+    }
     isFanJianAvailable = () => {
         return this.general?.name === '周瑜' || this.generalId === 'WU005'
     }
@@ -3032,6 +3082,7 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
         }
+        if (this.isSkillUsedThisTurn('反間')) return
         const handCardIds = (this.hand.cardIds as ThreeKingdomsCardIds[]).filter(Boolean)
         const candidates = this.seats.filter((player) => player.hp > 0)
         if (handCardIds.length === 0 || candidates.length === 0) {
@@ -3125,6 +3176,7 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
         }
+        if (this.isSkillUsedThisTurn('結姻')) return
         const handCardIds = (this.hand.cardIds as ThreeKingdomsCardIds[]).filter(Boolean)
         if (handCardIds.length < 2) {
             this.showKillBlockedReason('你的手牌不足 2 張，無法發動結姻。')
@@ -3224,6 +3276,7 @@ export default class MainPlayer extends Player {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
             return
         }
+        if (this.isSkillUsedThisTurn('制衡')) return
         const cardIds = [
             ...new Set(
                 [...(this.hand.cardIds as ThreeKingdomsCardIds[]), ...this.equipments].filter(
@@ -3356,6 +3409,10 @@ export default class MainPlayer extends Player {
             this.playerPick
         ) {
             this.showKillBlockedReason('請先完成目前的出牌動作。')
+            return
+        }
+        if (!this.canUseAnotherActiveKill()) {
+            this.showKillBlockedReason('本回合已經出過殺，不能再發動激將。')
             return
         }
         const getCandidates = () =>
