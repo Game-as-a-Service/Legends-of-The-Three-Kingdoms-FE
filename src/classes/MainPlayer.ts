@@ -1396,6 +1396,25 @@ export default class MainPlayer extends Player {
             }
             case 'AskGreenDragonCrescentBladeEffectEvent': {
                 console.log('AskGreenDragonCrescentBladeEffectEvent')
+                const killCardIds = this.handCards
+                    .filter((card) => card.name === '殺')
+                    .map((card) => card.id) as ThreeKingdomsCardIds[]
+                const skip = () => {
+                    void this.submitPendingEventResponse(event, (game) =>
+                        game.useGreenDragonCrescentBladeEffect('SKIP', ''),
+                    )
+                }
+                if (killCardIds.length === 0) {
+                    // 沒有殺可以出，不讓玩家打開一個空的選牌框
+                    this.useConfirmModal({
+                        message: '青龍偃月刀：你手上沒有殺，不能再出一張。',
+                        confirmText: '跳過',
+                        cancelText: '',
+                        handleConfirm: skip,
+                        handleCancel: skip,
+                    })
+                    break
+                }
                 this.useConfirmModal({
                     message: '是否再出一張殺？',
                     confirmText: '出殺',
@@ -1403,10 +1422,6 @@ export default class MainPlayer extends Player {
                     handleConfirm: () => {
                         // KILL：選擇要出哪張殺
                         this.mainInstanceMap.confirmModal?.setAlpha(0)
-                        const killCards = this.handCards.filter((card) => card.name === '殺')
-                        const killCardIds = killCards.map(
-                            (card) => card.id,
-                        ) as ThreeKingdomsCardIds[]
                         this.useSelectCardModal({
                             type: 'small',
                             message: '選擇要出的殺',
@@ -1427,13 +1442,7 @@ export default class MainPlayer extends Player {
                             },
                         })
                     },
-                    handleCancel: () => {
-                        // SKIP：跳過
-                        console.log('跳過青龍偃月刀效果')
-                        void this.submitPendingEventResponse(event, (game) =>
-                            game.useGreenDragonCrescentBladeEffect('SKIP', ''),
-                        )
-                    },
+                    handleCancel: skip,
                 })
                 break
             }

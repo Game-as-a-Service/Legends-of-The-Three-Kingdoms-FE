@@ -57,3 +57,16 @@ test('提示訊息只有「知道了」一個按鈕', () => {
     assert.equal(options.confirmText, '知道了')
     assert.equal(options.cancelText, '')
 })
+
+test('青龍偃月刀：手上沒有殺時只能跳過，不會打開空的選牌框', async () => {
+    const calls = []
+    const player = makePlayer({ useGreenDragonCrescentBladeEffect: async (...args) => calls.push([...args]) })
+    player.handCards = [{ id: 'BH2028', name: '閃', instance: modal() }]
+    player.processEvent({ event: 'AskGreenDragonCrescentBladeEffectEvent', data: { attackerPlayerId: 'me' } })
+    assert.match(player.confirm.message, /沒有殺/)
+    assert.equal(player.confirm.confirmText, '跳過')
+    assert.equal(player.confirm.cancelText, '')
+    player.confirm.handleConfirm()
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(calls[0].join(), 'SKIP,')
+})
