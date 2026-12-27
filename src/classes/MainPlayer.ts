@@ -700,6 +700,12 @@ export default class MainPlayer extends Player {
                 this.hintInstance?.setAlpha(0)
                 return
             }
+            // 先收掉之前選好的牌、目標和提示，不然「請選擇要出殺的目標」會一直留在畫面上
+            if (this.selectedCard) {
+                this.moveHandCard(this.selectedCard, false)
+                this.selectedCard = null
+                this.clearHeavenlyDoubleHalberdMode()
+            }
             // 判斷是否有可以施放的對象：該玩家身上有武器（選了 B 之後才檢查他能不能攻擊到人）
             this.game?.clearBorrowedSwordSelection()
             if (!this.game?.markBorrowedSwordCandidates()) {
@@ -710,7 +716,6 @@ export default class MainPlayer extends Player {
                 return
             }
             // 卡片上移
-            if (this.selectedCard) this.moveHandCard(this.selectedCard, false)
             this.selectedCard = card
             this.moveHandCard(card, true)
             this.mainInstanceMap.checkModal?.setAlpha(1)

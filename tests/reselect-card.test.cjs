@@ -87,3 +87,32 @@ test('自己回合出過殺，之後被問閃：點到殺沒有作用，不會�
     player.playCardHandler(kill)
     assert.match(player.blocked[0], /已經出過一張殺/)
 })
+
+for (const hasWeapon of [true, false]) {
+    test(`選好殺和目標後改點借刀殺人（場上${hasWeapon ? '有' : '沒有'}武器）：殺的目標和提示一起收掉`, () => {
+        const { game, player } = setup()
+        player.hasHorseSkill = () => false
+        const weaponId = cardIdMatching((card) => card.name === '青龍偃月刀')
+        const seat = {
+            id: 'b', hp: 4, general: { name: '甘寧' }, hand: { size: 1 }, equipments: [hasWeapon ? weaponId : '', '', '', ''], delayScrolls: [],
+            isDead: () => false, setPlayerSelected(value) { this.selected = value }, setOutOfDistance() {},
+        }
+        player.seats = game.seats = [seat]
+        const [kill, borrowed] = ['殺', '借刀殺人'].map((name) => {
+            const id = cardIdMatching((card) => card.name === name)
+            return { id, name, played: false, instance: { ...modal(), x: 0, y: 515 }, playCard() {}, updateLocation() {} }
+        })
+        player.handCards = [kill, borrowed]
+        player.playCardHandler(kill)
+        game.handleClickPlayer(seat)
+        assert.equal(player.hintInstance.alpha, 1)
+
+        player.playCardHandler(borrowed)
+
+        assert.equal(player.hintInstance.alpha, 0)
+        assert.equal(game.selectTargetPlayers.length, 0)
+        assert.equal(seat.selected, false)
+        assert.equal(player.selectedCard, hasWeapon ? borrowed : null)
+        assert.equal(player.mainInstanceMap.checkModal.alpha, hasWeapon ? 1 : 0)
+    })
+}
