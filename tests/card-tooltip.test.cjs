@@ -522,3 +522,10 @@ test('card and alternate renderers are wired; anonymous opponent hand cards stay
         main.indexOf('let updateCardPage:'))
     assert.doesNotMatch(anonymousHand, /bindCardTooltip/)
 })
+
+test('無懈可擊的說明和這個遊戲的規則一致：群體錦囊剛打出時抵消，對所有人都無效', () => {
+    const { effect } = effects.cardEffects.無懈可擊
+    assert.match(effect, /群體錦囊剛打出時抵消，對所有人都無效/)
+    assert.match(effect, /輪到某一個人時才抵消，只對那個人無效/)
+    assert.doesNotMatch(effect, /而非取消對所有人/)
+})
