@@ -33,6 +33,7 @@ import { Card, Game, BattleScene } from '~/src/classes'
 import threeKingdomsCards from '~/assets/cards.json'
 import { atkLine } from '~/src/utils/drawing'
 import { playedCardLabel } from '~/src/utils/conversionCard'
+import { eventLogText } from '~/src/utils/eventLog'
 import { Client } from '@stomp/stompjs'
 import { useGameSound } from '~/composables/useGameSound'
 // import api from '~/src/utils/api'
@@ -357,7 +358,14 @@ onMounted(() => {
                             if (handleLobbyEvent(event)) {
                                 continue
                             }
-                            let eventMessage = event.message
+                            let eventMessage = eventLogText(
+                                event,
+                                (id) =>
+                                    generalCards[
+                                        players.value.find((seat) => seat.id === id)?.generalId
+                                    ]?.name,
+                                (id) => threeKingdomsCards[id]?.name,
+                            )
                             switch (event.event) {
                                 case 'PlayCardEvent':
                                     const generalName = playerIdToGeneralName(event.data.playerId)
