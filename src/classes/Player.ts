@@ -251,6 +251,10 @@ export default class Player {
         if (data.hand.size !== this.hand.size) {
             this.hand.size = data.hand.size
             this.handText.setText(`手牌: ${this.hand.size}`)
+            // 連續收到兩次更新時，上一個放大動畫還沒縮回來：新動畫會把放大後的大小當成原本的大小，
+            // 播完就一直停在放大的樣子，劉備的還會被「仁德」鈕蓋住。先停掉舊的、還原大小再播
+            this.scene.tweens.killTweensOf(this.handText)
+            this.handText.setScale(1)
             this.scene.tweens.add({
                 targets: this.handText,
                 scale: 1.25,
